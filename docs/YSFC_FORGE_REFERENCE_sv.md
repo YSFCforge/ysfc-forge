@@ -175,7 +175,7 @@ Part N börjar på blob `6701 + (N-1)*5765`; layouten är **identisk för AWM2, 
 | 7203 | 502 | 1 | LFO Speed | 0 … 63 | raw = v |
 | 7215 | 514 | 1 | LFO Key On Reset | Off … 1st-On | 0=Off, 1=Each-On, 2=1st-On |
 
-Övriga Part Common-fält som verktygen använder (inte ESP-parametrar): mono/poly rel +38, part portamento switch rel +39, element count rel +196, pitch bend range rel +212/+214, portamento time/mode rel +220/+222, Part After Touch rel +600.
+Övriga Part Common-fält som verktygen använder (inte ESP-parametrar): mono/poly rel +38, part portamento switch rel +39, element count rel +200, pitch bend range rel +212/+214, portamento time/mode rel +220/+222, Part After Touch rel +600.
 
 **Länkmarkörer** rel +5763/+5764: part 1…P−1 har `(1, nästa parts motorkod)`; sista parten har `(magic för part 1:s motor, 0)`.
 
@@ -192,7 +192,7 @@ ESP-rel 0 i block N     blockstart + 5
 
 | Motor | Kod | Magic (u32 BE på blockstart + 1) | Blockstorlek |
 |---|---:|---:|---:|
-| AWM2 | 0 | element-platser 8/16/32/64/128 | 4 + 313·n (8 → 2508) |
+| AWM2 | 0 | Element Count 1–128 | 4 + 313·n (8 → 2508) |
 | Drum | 1 | 73 | 4968 |
 | FM-X | 2 | 82 | 1148 |
 | AN-X | 3 | 110 | 689 |
@@ -645,30 +645,28 @@ Part Common-AEG-offseten (6849–6855, raw = v + 64) och AN-X Amplitude EG (1255
 
 ## Control Assign
 
-**Per-Part Control Assign:** 8 slots × 22 bytes stride, basadress varierar per Part
-**Common Control Assign:** 32 slots × 22 bytes stride, abs 2452..3155 (944 bytes)
+**Common Control Assign (CA_PERF):** 32 slots × 22 bytes, abs 2451..3154, följt av en 24-byte-trailer
+**Part Control Assign (CA_PART):** 32 slots × 22 bytes, Part Common rel 1519..2222 (abs 8220 för Part 1), följt av en 24-byte-trailer
 
 ### Slot-struktur (22 bytes)
 
-Verifierat från 35 testfiler inklusive `Test-AWM2_Part_ControlAssign_destination1-8`, `AWM2_00_Init_CA_Source_AsgnKnob1..8`, `CA_CurveType_*`, `CA_Param1_8`.
+Verifierat från `Test-AWM2-Control-ControlAssign-Source_ModWheel_…`, `Test-AWM2_Part_ControlAssign_destination1-8`, `AWM2_00_Init_CA_Source_AsgnKnob1..8`, `CA_CurveType_*`, `CA_Param1_8` och de Control Assign-rader som Sysex Converter skriver.
 
-| Rel | Fält | Encoding | Default | Notering |
-|---:|---|---|---:|---|
-| +0 | enabled | bool | 0 | 0→1 vid edit |
-| +2 | dest_category | u8 | 1 | → 8 vid aktiverad slot |
-| +3 | dest_category_hi | u8 | 0 | |
-| +4 | destination_lo | u8 | 1 | Faktisk destination (lo-byte) |
-| +5 | destination_hi | u8 | 0 | 1 för index ≥128 |
-| +8 | param2_or_curve_aux | u8 | 0 | Param2 / Steps-count / Threshold-aux |
-| +10 | param1_or_curve_pri | u8 | 5 | Param1 OCH curve primary (delas) |
-| +12 | curve_secondary | u8 | 0 | Sigmoid→3, Threshold→1 |
-| +14 | polarity | enum | 0 | Uni=0, Bi=1 |
-| +16 | endmark | u8 const | 192 | 0xC0 |
-| +21 | trailer | u8 | 18 | |
+| Rel | Fält | Encoding | Default |
+|---:|---|---|---:|
+| +0 | header | u8 | 18 |
+| +1 | enabled | bool | 0 |
+| +3 | source | enum | 8 (CA_PERF, AsgnKnob1) / 1 (CA_PART, ModWheel) |
+| +5 / +6 | destination lo / hi | idx = lo + hi × 256 | 1 / 0 |
+| +9 | curve type | enum (0 Default, 1 Sigmoid, 2 Threshold, 18 Harmonic, 19 Steps) | 0 |
+| +11 | param1 | u8 | 5 |
+| +13 | param2 | u8 | 0 |
+| +15 | polarity | enum | 0 (Uni = 0, Bi = 1) |
+| +17 | depth | u16le, raw = depth + 128 | 192 |
 
 ### Destination encoding (kritiskt!)
 
-Destination består av **två bytes**: `destination_lo` (+4) och `destination_hi` (+5). Tillsammans utgör de ett index i den auktoritativa 414-entries-listan `CONTROLLER_DESTINATIONS` (`ysfc_enums/controllers.py`):
+Destination består av **två bytes**: `destination_lo` (+5) och `destination_hi` (+6). Tillsammans utgör de ett index i den auktoritativa 414-entries-listan `CONTROLLER_DESTINATIONS` (`ysfc_enums/controllers.py`):
 
 ```
 CONTROLLER_DESTINATIONS_idx = destination_lo + destination_hi * 256
@@ -699,7 +697,7 @@ För komplett lista, se `ysfc_enums/controllers.py` (CONTROLLER_DESTINATIONS, 41
 | 118 | 1 | 374 | Motion Seq Length ("MS Length") | ★★★★★ |
 | 142 | 0 | 142 | (alt Filter Cutoff) | ★★★★★ |
 
-### Part After Touch — Part rel +600..+663 (64 bytes)
+### Part After Touch — Part Common rel 600..663 (abs 7301..7364 för Part 1)
 
 Separat 4-slot register med egen 16-byte stride. Egen mindre destination-enum.
 
@@ -711,7 +709,7 @@ Separat 4-slot register med egen 16-byte stride. Egen mindre destination-enum.
 | +8 | param1 | u8 | 5 |
 | +10 | curve_type | enum | 0 |
 | +12 | polarity | enum | 0 (Uni=0, Bi=1) |
-| +14 | endmark | const | 192 |
+| +14 | (192 i alla observerade slots; motsvarar CA depth) | u8 | 192 |
 
 ---
 
@@ -750,7 +748,7 @@ Multi/GM stöds av befintlig multi-part-kod via `SUBBLOB_POINTER_REL = (5763, 57
 ## NOISE-bytes (filtreras vid diff-analys)
 
 Alltid:
-`{22-24, 60-63, 66, 184-198, 232, 234, 358, 376, 396-399, 488, 654, 670, 6705-6725, 7167-7168, 7419}`
+`{22-24, 60-63, 66, 184-198, 232, 234, 396-399, 488, 670, 6705-6725, 7167-7168, 7419}`
 
 Plus CRC/save-bonus:
 `{710-711, 7411-7412}`

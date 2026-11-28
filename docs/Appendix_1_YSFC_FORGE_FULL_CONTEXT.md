@@ -400,7 +400,7 @@ A Y2L blob ends with one `00` after the last block. An ESP state also holds padd
 | Engine | Magic | Block size in the pool | Engine data (block − 5) |
 |---|---:|---:|---:|
 | **AN-X** | 110 | 689 | 684 |
-| **AWM2** | element slots n (8–128) | 4 + 313·n (8 → 2508) | 313·n − 1 |
+| **AWM2** | Element Count n (1–128) | 4 + 313·n (8 → 2508) | 313·n − 1 |
 | **FM-X** | 82 | 1148 | 1143 |
 | **Drum** | 73 | 4968 | 4963 |
 
@@ -414,7 +414,7 @@ One Part: S = 12460, ESP rel 0 = 12465. Multi/GM with 16 Parts: S = 98935.
 
 ## 3.4 Block start ★★★★★
 
-A block starts `00` + u32 BE magic: AN-X `00 00 00 00 6E`, FM-X `00 00 00 00 52`, Drum `00 00 00 00 49`, AWM2 `00 00 00 00 08` (8 element slots; 16/32/64/128 with more). The magic is the number of elements/keys or the length of the first sub-block.
+A block starts `00` + u32 BE magic: AN-X `00 00 00 00 6E`, FM-X `00 00 00 00 52`, Drum `00 00 00 00 49`, AWM2 `00 00 00 00 nn` (nn = Element Count 1–128; 8 in the Init performance). The magic is the number of elements/keys or the length of the first sub-block.
 
 ## 3.5 Pool addressing
 
@@ -576,15 +576,20 @@ Region: `blob[0:6701]` (6701 bytes). Verified with ~25 binary-tested UI fields, 
 | 68 | **Performance Volume = EF Master Output** | direct, 0..127 | 127 | ★★★★★ |
 | 70 | **Performance Pan** | c64, -63..+63 | 64 (Center) | ★★★★★ |
 | 92 | **Performance Tempo** | direct BPM (u8) | 120 | ★★★★★ |
-| 94 | **Performance Portamento Time** | direct (possibly c64) | 64 | ★★★★★ |
+| 94 | **Performance Portamento Time** | c64, −64..+63 | 64 | ★★★★★ | `Portamento_Time_50` |
 | 104 | lastActiveScene | u8 (0=Scene1, 7=Scene8) | 0 | ★★★★★ |
 | 216 | ribbonGridMode | enum (0=Cont, 1=5step) | 0 | ★★★★★ |
 
 **UI aliasing:** Some bytes have two UI labels. `blob[+68]` is called "Performance Volume" in the Performance Edit view but "EF Master Output" in the Envelope Follower view — **the same physical byte**.
 
-⚠️ **`blob[+80]` and `blob[+82]`** have constant value `0x40` in all tested files and are not changed by any known UI parameter. Copy verbatim.
+Performance-level offsets for the Part AEG, FEG and filter (ESP-verified, `raw = value + 64`, range −64…+63):
 
-⚠️ **`blob[+654]`** changes in 9+ unrelated tests (EF Part change, many InsertionAssign edits) — it is a **side-effect flag**, not a parameter. Filtered during diff.
+| abs | Field |
+|---:|---|
+| 72 / 74 / 76 / 78 | AEG Attack Time / Decay Time / Sustain Level / Release Time offset |
+| 80 / 82 / 84 / 86 | FEG Attack Time / Decay Time / Release Time / Depth offset |
+| 88 / 90 | Cutoff Frequency / Resonance offset |
+| 96 / 98 | USB Main / Assign Monitor Volume (direct 0…127) |
 
 ## 4.2.1 Structural metadata bytes ★★★★★
 
@@ -852,36 +857,11 @@ See section 7 — identical structure to CA_PART (difference: scope flag).
 
 ## 4.X Control Assign — 32 slots ★★★★★
 
-UI: **Common / Control / Control Assign** — allows routing controllers (Mod Wheel, Aftertouch, Foot Controllers, etc.) to parameters in the Performance.
+UI: **Common / Control / Control Assign**. Routes controllers (Mod Wheel, Assign Knobs, Aftertouch, Foot Controllers etc.) to parameters.
 
-**Position:** `[2451:3155]` = 32 slots × 22 bytes = 704 bytes total.
+**Position:** `[2451:3155]` = 32 slots × 22 bytes, followed by the 24-byte trailer (section 7.7). This is CA_PERF; the slot layout is given in section 7.2 and is shared with CA_PART (Part Common rel 1519).
 
-```python
-CONTROL_ASSIGN_BASE = 2451
-CONTROL_ASSIGN_STRIDE = 22
-CONTROL_ASSIGN_COUNT = 32  # 8 Assign Knobs × 4 Destinations per Knob
-```
-
-**Slot structure (22 bytes, rel 0..21):**
-
-| Rel | Field | Encoding | Default | Interpretation |
-|----:|---|---|---:|---|
-| 0 | slot_signature | u8 const | 18 | Always 18 in all 32 slots |
-| 1 | source_set | u8 bool | 0 | 0=Off, 1=Source active |
-| 3 | source_id | u8 enum | 8 | 8=None default, 1=ModWheel/CC#1 (Yamaha enum) |
-| 5 | dest_param_lo | u8 | 1 | Destination parameter low byte |
-| 6 | dest_param_hi | u8 | 0 | Destination param hi / flag |
-| 9 | param2 | u8 | 0 | Parameter 2 |
-| 11 | param1 | u8 | 5 | Parameter 1 |
-| 13 | curve_type | u8 enum | 0 | Curve type (0..3 for "Bell" etc.) |
-| 15 | polarity | u8 enum | 0 | 0=Uni, 1=Bi |
-| 17 | slot_endmark | u8 const | 192 | Always 192 (0xC0) in all slots |
-
-**32 slots layout:** Most likely **8 Assign Knobs × 4 Destinations per Knob** (matching the Yamaha model where each knob can have 4 destination rows). Alternatively 8 Knobs × 4 Curve slots.
-
-**Note:** This is **Common level** (Performance-global), NOT per Part or per Element. This is consistent with Controller Sets being Common level.
-
-**Source enum (source_id rel +3):** 8=None, 1=ModWheel (CC#1). More values need verification with dedicated tests.
+Evidence: `Test-AWM2-Control-ControlAssign-Source_ModWheel_Detsination1_Volume_CurveType_Bell_Polarity_Bi_Param1_4_Param2_3.Y2L` sets Source = ModWheel (rel +3 = 1), Param1 = 4 (rel +11), Polarity = Bi (rel +15) and writes 3 to both rel +9 and rel +13 (Curve Type Bell and Param2 3).
 
 ---
 
@@ -938,7 +918,7 @@ Absolute addresses for Part 1; Part N adds `(N-1) * 5765`. Rows marked ESP are m
 | 6865 | 164 | FEG Depth | raw = v +64 | ESP |
 | 6867 | 166 | Filter Cutoff Frequency | raw = v +64 | ESP |
 | 6869 | 168 | Filter Resonance/Width | raw = v +64 | ESP |
-| 6897 | 196 | Element Count (AWM2) | 8/16/32/64/128 | binary test |
+| 6901 | 200 | Element Count (AWM2) | 1–128 | ESP state |
 | 6903 | 202 | Pitch Control Group | enum | binary test |
 | 6913 | 212 | Pitch Bend Range Upper | raw = semitones + 64 | binary test |
 | 6915 | 214 | Pitch Bend Range Lower | raw = semitones + 64 | binary test |
@@ -1182,38 +1162,33 @@ These are not Performance-level data and should not be edited via the per-Perfor
 
 ```python
 CA_PERF_BASE = 2451      # 32 slots × 22 bytes
-CA_PART_BASE_REL = 1520  # within Part Common, 8 slots × 22 bytes
+CA_PART_BASE_REL = 1519  # within Part Common (abs 8220 for Part 1), 32 slots × 22 bytes
 CA_STRIDE = 22
 CA_PERF_COUNT = 32
-CA_PART_COUNT = 8
+CA_PART_COUNT = 32
 ```
 
 ## 7.2 CA slot layout (22 bytes per slot) ★★★★★
 
-| Rel | Field | Encoding | Default | Notes |
-|---:|---|---|---:|---|
-| +0 | enabled | bool | 0 | 0→1 on edit |
-| +2 | dest_category | u8 | 1 | → 8 when slot activated |
-| +3 | dest_category_hi | u8 | 0 | |
-| +4 | destination_lo | u8 | 1 | Actual destination (lo byte) |
-| +5 | destination_hi | u8 | 0 | 1 for index ≥128 |
-| +8 | param2_or_curve_aux | u8 | 0 | Param2 / Steps-count / Threshold-aux |
-| +10 | param1_or_curve_pri | u8 | 5 | Param1 AND curve primary (shared) |
-| +12 | curve_secondary | u8 | 0 | Sigmoid→3, Threshold→1 |
-| +14 | polarity | enum | 0 | Uni=0, Bi=1 |
-| +16 | endmark | u8 const | 192 | 0xC0 |
-| +21 | trailer | u8 | 18 | |
+| Rel | Field | Encoding | Default |
+|---:|---|---|---|
+| +0 | header | u8 | 18 |
+| +1 | sw (enabled) | bool | 0 = Off |
+| +3 | source | enum (CA_SOURCE, section 7.4) | 8 (CA_PERF) / 1 (CA_PART) |
+| +5 / +6 | destination lo / hi | idx = lo + hi × 256 (section 7.5) | 1 / 0 |
+| +9 | curveType | enum (section 7.6) | 0 |
+| +11 | param1 | direct | 5 |
+| +13 | param2 | direct | 0 |
+| +15 | polarity | bool 0 = UNI, 1 = BI | 0 |
+| +17 | depth | u16le, raw = depth + 128 | 192 (0xC0) |
+
+Rel +17 varies in active slots (observed 148, 162 and 168) and is written by the Sysex Converter as `depth + 128` from the legacy Ratio value. Its label in the ESP UI is not confirmed. Rel +0 (18) is constant in all observed slots. Rel +9 and +13 both take the value 3 in the Bell/Param2 = 3 test; the curve tests in section 7.9 support Curve Type at +9.
 
 ## 7.3 Difference CA_PERF vs CA_PART
 
-| Attribute | CA_PERF | CA_PART |
-|---|---|---|
-| Base address | 2451 | 1520 (Part Common relative) |
-| Slot count | 32 | 8 |
-| Scope | Performance-global | Per-Part |
-| Destinations | Performance + Common params | Part + Element params |
-
-The slot structure (22 bytes) is identical in both.
+Same slot layout; the default Source (rel +3) differs:
+- **CA_PERF:** rel +3 = 8 (AsgnKnob1) in all 32 slots
+- **CA_PART:** rel +3 = 1 (ModWheel) in all 32 slots
 
 ## 7.4 CA Source enum
 
@@ -1232,7 +1207,7 @@ The complete list has 414 entries (see `CONTROLLER_DESTINATIONS`).
 
 ### Encoding (critical!)
 
-Destination consists of **two bytes**: `destination_lo` (+4) and `destination_hi` (+5):
+Destination consists of **two bytes**: `destination_lo` (+5) and `destination_hi` (+6):
 
 ```
 CONTROLLER_DESTINATIONS_idx = destination_lo + destination_hi * 256
@@ -1414,7 +1389,7 @@ Six Performance Common fields control Motion Seq globally for the entire Perform
 | 102 | Common MS Unit | u8 enum (3=1/16, 0=50%) | 3 |
 | 358 | ArpSelect | u8 0-indexed | 0 (=Arp1) |
 | 360 | SyncQuantize | u8 | 0 (=OFF) |
-| 654 | MSSelect | u8 0-indexed | 0 (=MS1) — Note: collision with side-effect flag (section 17) |
+| 654 | MSSelect | u8, 0-indexed | 0 (=MS1) | ★★★★★ ESP |
 | 656..657 | Common MS Amplitude | u16le c128 | 128 |
 | 658..659 | Common MS Shape | u16le c64 | 64 |
 | 660..661 | Common MS Smooth | u16le c128 | 128 |
@@ -1610,16 +1585,16 @@ The Part LFO destination rows are Part Common fields (rel +516/+518, +520/+522, 
 
 ## 10.9 AWM2 Element Count ★★★★★
 
-An AWM2 Part holds 8, 16, 32, 64 or 128 element slots. The count is stored in Part Common rel +196 (abs 6897) and as the AWM2 block magic (u32 at block start + 1, low byte abs 12464 for Part 1). Each slot is 313 bytes; the block is 4 + 313·n bytes and every following byte moves by (n − 8)·313. Element n data = block start + 9 + (n − 1)·313 (Part 1: 12469 + (n − 1)·313).
+An AWM2 Part holds 1–128 elements (**Element Count** in ESP Part Settings). The count is stored in Part Common rel 200 (abs 6901 for Part 1; non-AWM2 parts keep 8) and as the AWM2 block magic (u32 at block start + 1, low byte abs 12464 for Part 1 of a one-Part performance). Each element is 313 bytes; the block is 4 + 313·n bytes and every following byte moves by (n − 8)·313. Element n data = block start + 9 + (n − 1)·313 (Part 1: 12469 + (n − 1)·313). Drum, FM-X (8 operators) and AN-X (3 oscillators) have fixed block sizes.
 
 ---
 
 # 11. Engine data: AWM2 ★★★★★
 
-Block 4 + 313·n bytes, magic = element slots n. Measured in ESP by byte sweeps (`ESP_ENGINE_REFERENCE.md` §8).
+Block 4 + 313·n bytes, magic = Element Count n (1–128). Measured in ESP by byte sweeps (`ESP_ENGINE_REFERENCE.md` §8).
 
 ```
-u32 n (element slots)
+u32 n (Element Count)
 n × element (313 B):
    u32 43  | 43 B   rel 0–42:    switches (rel 0, 1, 2, 6) + 39 flags (rel 3–5, 7–42)
    u32 40  | 40 B   rel 47–86:   group, waveform, pan, XA, limits, connect, key on delay
@@ -1929,20 +1904,20 @@ Block 4968 bytes = 00 + u32 73 + 73 × (u32 64 + 64 B). Key k data = block start
 
 ---
 
-# 14. Insertion FX — COMPLETE (57 types) ★★★★★ / ★★★★☆
+# 14. Insertion FX — 89 types ★★★★★ / ★★★★☆
 
 Insertion FX (InsA and InsB) is engine-independent.
 
 ## 14.1 Encoding
 
 ```
-fxA: abs = PART + 275 (InsA), PART + 332 (InsB)
-fxA[0] = lo byte of 7-bit type index
-fxA[1] = hi byte of 7-bit type index
+InsA type: Part Common rel 282 (lo) / 283 (hi), abs 6983 / 6984 for Part 1
+InsB type: Part Common rel 338 (lo) / 339 (hi), abs 7039 / 7040 for Part 1
 TypeIndex = hi * 128 + lo
+InsA parameters start at rel 286 (stride 2); fxA+N below = rel 282 + N
 ```
 
-## 14.2 FX_TYPE_INDEX (complete table)
+## 14.2 FX_TYPE_INDEX (all Insertion FX types)
 
 ★★★★★ = binary-verified with test file
 ★★★★☆ = derived from Effect Type List + MSB/LSB formula
@@ -1950,12 +1925,20 @@ TypeIndex = hi * 128 + lo
 ```
 THRU                 = 0      ★★★★★
 
-REVERB:
-SPX HALL             = 130    ★★★★★ (lo=2, hi=1)
-SPX ROOM             = 146    ★★★★☆
-SPX STAGE            = 176    ★★★★☆
-GATED REVERB         = 208    ★★★★☆
-REVERSE REVERB       = 216    ★★★★☆
+CHORUS:
+G CHORUS             = 384    ★★★★☆
+2 MODULATOR          = 400    ★★★★☆
+SPX CHORUS           = 416    ★★★★☆
+SYMPHONIC            = 432    ★★★★★ (lo=48, hi=3)
+ENSEMBLE DETUNE      = 448    ★★★★☆
+
+COMPRESSOR:
+VCM COMPRESSOR 376   = 1024   ★★★★☆
+CLASSIC COMPRESSOR   = 1040   ★★★★★ (lo=16, hi=8)
+MULTI BAND COMP      = 1056   ★★★★☆
+UNI COMP DOWN        = 1072   ★★★★☆
+UNI COMP UP          = 1080   ★★★★☆
+PARALLEL COMP        = 1088   ★★★★☆
 
 DELAY:
 CROSS DELAY          = 256    ★★★★★ (lo=0, hi=2)
@@ -1968,38 +1951,11 @@ DELAY LCR            = 336    ★★★★☆
 ANALOG DELAY RETRO   = 352    ★★★★☆
 ANALOG DELAY MODERN  = 360    ★★★★☆
 
-CHORUS:
-G CHORUS             = 384    ★★★★☆
-2 MODULATOR          = 400    ★★★★☆
-SPX CHORUS           = 416    ★★★★☆
-SYMPHONIC            = 432    ★★★★★ (lo=48, hi=3)
-ENSEMBLE DETUNE      = 448    ★★★★☆
-
-FLANGER:
-VCM FLANGER          = 512    ★★★★☆
-CONTROL FLANGER      = 520    ★★★★☆
-CLASSIC FLANGER      = 528    ★★★★★ (lo=16, hi=4)
-TEMPO FLANGER        = 544    ★★★★☆
-DYNAMIC FLANGER      = 560    ★★★★☆
-
-PHASER:
-VCM PHASER MONO      = 640    ★★★★☆
-VCM PHASER STEREO    = 656    ★★★★☆
-CONTROL PHASER       = 664    ★★★★☆
-TEMPO PHASER         = 672    ★★★★★ (lo=32, hi=5)
-DYNAMIC PHASER       = 688    ★★★★☆
-
-TREMOLO & ROTARY:
-AUTO PAN             = 768    ★★★★☆
-TREMOLO              = 784    ★★★★★ (lo=16, hi=6)
-ROTARY SPEAKER 1     = 800    ★★★★☆
-ROTARY SPEAKER 2     = 816    ★★★★☆
-
 DISTORTION:
 AMP SIMULATOR 1      = 896    ★★★★☆
 AMP SIMULATOR 2      = 912    ★★★★☆
 COMP DISTORTION      = 928    ★★★★★ (lo=32, hi=7)
-COMP DISTORTION DELAY= 944    ★★★★☆
+COMP DISTORTION DELAY = 944    ★★★★☆
 US COMBO             = 960    ★★★★☆
 JAZZ COMBO           = 961    ★★★★☆
 US HIGH GAIN         = 962    ★★★★☆
@@ -2009,27 +1965,80 @@ SMALL STEREO         = 965    ★★★★☆
 BRITISH COMBO        = 966    ★★★★☆
 BRITISH LEGEND       = 967    ★★★★☆
 
-COMPRESSOR:
-VCM COMPRESSOR 376   = 1024   ★★★★☆
-CLASSIC COMPRESSOR   = 1040   ★★★★★ (lo=16, hi=8)
-MULTI BAND COMP      = 1056   ★★★★☆
-UNI COMP DOWN        = 1072   ★★★★☆
-UNI COMP UP          = 1080   ★★★★☆
-PARALLEL COMP        = 1088   ★★★★☆
+FLANGER:
+VCM FLANGER          = 512    ★★★★☆
+CONTROL FLANGER      = 520    ★★★★☆
+CLASSIC FLANGER      = 528    ★★★★★ (lo=16, hi=4)
+TEMPO FLANGER        = 544    ★★★★☆
+DYNAMIC FLANGER      = 560    ★★★★☆
+
+LO-FI:
+LO-FI                = 1408   ★★★★☆
+NOISY                = 1424   ★★★★★ (lo=16, hi=11)
+DIGITAL TURNTABLE    = 1440   ★★★★☆
+BIT CRUSHER          = 1456   ★★★★☆
+
+MISC:
+VCM EQ 501           = 1664   ★★★★☆
+PRESENCE             = 1672   ★★★★★ (lo=8, hi=13)
+HARMONIC ENHANCER    = 1680   ★★★★☆
+STEREOPHONIC OPTIMIZER = 1688   ★★★★☆
+TALKING MODULATOR    = 1696   ★★★★☆
+WAVE FOLDER          = 1704   ★★★★★ (lo=40, hi=13)
+VCM MINI FILTER      = 1705   ★★★★☆
+DAMPER RESONANCE     = 1712   ★★★★☆
+PITCH CHANGE         = 1728   ★★★★☆
+VCM MINI BOOSTER     = 1730   ★★★★☆
+EARLY REFLECTION     = 1744   ★★★★☆
+VOCODER              = 1760   ★★★★☆
+NOISE GATE+COMP+EQ   = 1776   ★★★★☆
+
+PHASER:
+VCM PHASER MONO      = 640    ★★★★☆
+VCM PHASER STEREO    = 656    ★★★★☆
+CONTROL PHASER       = 664    ★★★★☆
+TEMPO PHASER         = 672    ★★★★★ (lo=32, hi=5)
+DYNAMIC PHASER       = 688    ★★★★☆
+
+REVERB:
+SPX HALL             = 130    ★★★★★ (lo=2, hi=1)
+SPX ROOM             = 146    ★★★★☆
+SPX STAGE            = 176    ★★★★☆
+GATED REVERB         = 208    ★★★★☆
+REVERSE REVERB       = 216    ★★★★☆
+
+TECH:
+RING MODULATOR       = 1536   ★★★★☆
+DYNAMIC RING MODULATOR = 1552   ★★★★☆
+DYNAMIC FILTER       = 1568   ★★★★☆
+CONTROL FILTER       = 1576   ★★★★☆
+AUTO SYNTH           = 1584   ★★★★☆
+SPIRALIZER P         = 1592   ★★★★☆
+TEMPO SPIRALIZER P   = 1593   ★★★★☆
+ISOLATOR             = 1600   ★★★★☆
+SLICE                = 1616   ★★★★★ (lo=80, hi=12)
+SPIRALIZER F         = 1624   ★★★★☆
+TEMPO SPIRALIZER F   = 1625   ★★★★☆
+TECH MODULATION      = 1632   ★★★★☆
+VINYL BREAK          = 1648   ★★★★☆
+BEAT REPEAT EVEN     = 1656   ★★★★☆
+BEAT REPEAT TRIPLET  = 1657   ★★★★☆
+BEAT REPEAT EVEN+TRIPLET = 1658   ★★★★☆
+BEAT REPEAT FREE     = 1659   ★★★★☆
+
+TREMOLO&ROTARY:
+AUTO PAN             = 768    ★★★★☆
+TREMOLO              = 784    ★★★★★ (lo=16, hi=6)
+ROTARY SPEAKER 1     = 800    ★★★★☆
+ROTARY SPEAKER 2     = 816    ★★★★☆
 
 WAH:
 VCM AUTO WAH         = 1280   ★★★★★ (lo=0, hi=10)
-
-LO-FI:
-NOISY                = 1424   ★★★★★ (lo=16, hi=11)
-
-TECH:
-SLICE                = 1616   ★★★★★ (lo=80, hi=12)
-
-MISC:
-PRESENCE             = 1672   ★★★★★ (lo=8, hi=13)
-WAVE FOLDER          = 1704   ★★★★★ (lo=40, hi=13)
+VCM TOUCH WAH        = 1296   ★★★★☆
+VCM PEDAL WAH        = 1312   ★★★★☆
 ```
+
+Complete per-slot availability (Reverb, Variation, InsA/InsB, Master) is in `serializer/ysfc_enums/fx_types.py`.
 
 **Helpers:**
 
@@ -2204,20 +2213,16 @@ Bytes that change on save without representing parameter data. **Filtered during
 | `blob[+23]`, `blob[+24]` | Sub-blob 1 (Common) timestamp/edit state |
 | `blob[+66]` | Common-area side-effect flag |
 | `blob[+232]`, `blob[+234]` | Common-area edit flags (parallel, 1→0) |
-| `blob[+358]` | Arp/FX edit counter (2→0 in 25+ tests) |
-| `blob[+376]` | Reverb edit state flag (coexists with Reverb Category) |
-| `blob[+654]` | Multi-trigger side effect (9+ unrelated tests) |
 | `blob[+6724]`, `blob[+6725]` | Sub-blob 2 (Part 1) timestamp |
 | `blob[+7167]`, `blob[+7168]` | Arp-related edit flags (250→0 / 10→0) |
 | `blob[+7419]` | Scene edit counter (per-Scene edit triggers 0→1) |
 | Sub-blob N: +23, +24 | Per-part edit state (pattern repeats) |
-| **CA+17** | MODX-internal byte in each CA slot |
 | **Drum [6715, 6716, 6721]** | Drum-key collateral bytes |
 
 ```python
 NOISE_BLOB = {
     22, 23, 24, 66,            # Sub-blob 1 timestamp + edit flags
-    232, 234, 358, 376, 654,   # Common-area side-effect flags
+    232, 234,                  # Common-area edit flags
     6724, 6725,                # Sub-blob 2 timestamp
     7167, 7168, 7419,          # Arp/Scene edit counters
 }
@@ -2225,8 +2230,7 @@ NOISE_FILE = {63, 399}
 DRUM_COLLATERAL = {6715, 6716, 6721}
 ```
 
-⚠️ **Note:** Some NOISE offsets coexist with real parameters:
-- `blob[+376]` = Reverb Category (real param) BUT also triggered as side effect
+⚠️ **Note:** `blob[+358]` (Arpeggio Select), `blob[+376]` (Reverb Category) and `blob[+654]` (Motion Seq Select) are parameters and must not be filtered during diffing.
 - `blob[+7419]` = per-Scene edit counter
 
 Editor: write the correct UI value — MODX handles edit-flag updates automatically.
@@ -2282,10 +2286,10 @@ Bytes that are neither mapped UI fields nor confirmed OPAQUE — potential futur
 
 | Region | nz | Location |
 |---|---:|---|
-| `[70:104]` remaining | ~14 | Perf-level toggles (3 of 17 mapped) |
+| `[70:104]` remaining | ~2 | Performance-level offsets 70…102 are mapped (ESP); 92 = Tempo |
 | `[130:153]` (besides 152=Ribbon CC) | 8 | Between Common toggles and Hardware Ribbon |
 | `[232:246]` | 4 | Small Common region |
-| `[357:377]` (besides NOISE 358, 376) | 4 | Between Master FX and Reverb FX |
+| `[357:377]` remaining | 2 | 357 and 375 (Arp offsets 358…370 and Reverb FX from 376 are mapped) |
 | `[4043:4063]` (besides 4044) | 7 | Between Stride-106 groups |
 | `[12453:12466]` (besides 12464-65) | 1 | Pre-engine padding |
 | Scattered individual bytes | ~12 | Between known fields |
@@ -2702,7 +2706,7 @@ def build_entr_payload(perf_name, part1_name, max_active_part,
 | FM-X engine (1143 b) | COMPLETE | ★★★★★ mapped & verified (141 fields + 863 [INTERN]) |
 | Drum engine (4963 b) | COMPLETE | ★★★★★ mapped & verified (27 fields × 73 keys + 27 Part Common) |
 | Multi/GM 16-part files | COMPLETE | ★★★★★ verified DPFM=141536 bytes |
-| Insertion FX (57 types) | COMPLETE | 12 × ★★★★★ + 45 × ★★★★☆ |
+| Insertion FX (89 types) | COMPLETE | 14 × ★★★★★ + 75 × ★★★★☆ |
 | Smart Morph | DETECTION COMPLETE | ★★★★★ (DSOM payload not mapped) |
 | MS Sequencer (4 lanes) | COMPLETE | ★★★★★ Lane base + 29 fields/lane |
 
@@ -2766,9 +2770,9 @@ Recommended architecture:
 - Smart Morph chunks (ESPG/ESOM/DSPG/DSOM)
 - Stride-106 Zone/Control blocks (Common region)
 - Region [732:766] (14 × u16le)
-- Region [788:840], [5843:5893], [7300:7419] (not UI-mapped)
+- Region [788:840], [5843:5893], abs 7300 and [7365:7419] (not UI-mapped)
 - Modified-flag bytes (copied from source on merge)
-- CA+17 byte in each CA slot (MODX-internal)
+- Header byte CA+0 (18) in each CA slot
 - Drum collateral bytes [6715, 6716, 6721]
 
 ---
@@ -2794,7 +2798,6 @@ Some bytes are changed by many unrelated UI operations:
 | Byte | Behavior |
 |---|---|
 | `blob[+66]` | Common-area side-effect flag — changes on many Common edits |
-| `blob[+654]` | Multi-trigger — at least 9 different edit types change this |
 | `blob[+23/24]`, sub-blob `+23/24` per N | Timestamp/edit counter |
 
 These ARE NOISE — should be filtered during diff analysis, but must be written correctly on round-trip.

@@ -155,11 +155,11 @@ The verification above applies to the four synthesis engines' user-editable para
 
 | Section | Coverage | Notes |
 |---|---|---|
-| Insertion FX | ✅ Verified | 57 verified FX types |
+| Insertion FX | ✅ Verified | 89 types; 14 binary-verified, 75 from the Effect Type List formula |
 | Motion Sequencer (4 lanes × 884 bytes) | ✅ Verified | 116 fields |
 | Arp Common | ✅ Verified | 34 fields |
-| Common Control Assign (32 slots × 22 bytes) | ✅ Verified | abs 2452..3155 |
-| Part Control Assign (8 slots × 22 bytes) | ✅ Verified | Part rel +1520..+1695 |
+| Common Control Assign (32 slots × 22 bytes) | ✅ Verified | abs 2451..3154 |
+| Part Control Assign (32 slots × 22 bytes) | ✅ Verified | Part rel 1519..2222 (abs 8220 for Part 1) |
 | Part After Touch (4 slots × 16 bytes) | ✅ Verified | Part rel +600..+663 |
 | SuperKnob Assign Positions | ✅ Verified | 8 knobs × 6 bytes u16le at abs 674 |
 | Assign Knob Names | ✅ Verified | 8 × 21 bytes ASCII at abs 8049 |
@@ -197,7 +197,7 @@ The verification above applies to the four synthesis engines' user-editable para
 ### Multi-part / Multi/GM
 
 - Pointer-based sub-blob detection: `SUBBLOB_POINTER_REL = (5763, 5764)`
-- Engine magic values: AWM2 = element slots (8…128), ANX=110, FMX=82, Drum=73
+- Engine magic values: AWM2 = Element Count (1…128), ANX=110, FMX=82, Drum=73
 - Multi/GM files (16 parts: 15 AWM2 + 1 Drum on Part 10) use the same multi-part architecture
 
 ### Notable encoding details

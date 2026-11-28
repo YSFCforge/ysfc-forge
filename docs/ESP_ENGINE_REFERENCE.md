@@ -1,6 +1,6 @@
 # ESP Engine Reference – MODX M / MONTAGE M performance data
 
-Reference for YSFC Forge.
+Reference for YSFC Forge. Nothing is inferred from other formats.
 
 **Scope:** ESP, MODX M and MONTAGE M (the M generation: Y2L/Y2A/Y2B performance blobs). The legacy formats (MODX, MODX+, MONTAGE classic: X7L/X8L/X7A/X8A …) use a different, shorter layout and are **not** covered by this document.
 
@@ -44,16 +44,18 @@ Each block begins with a `00` byte (the terminator of the preceding structure) f
 
 | Engine | Engine code (link) | Magic (u32 at block start + 1) | Block size |
 |---|---:|---:|---:|
-| AWM2 | 0 | number of element slots (8, 16, 32, 64, 128) | 4 + 313 · elements (8 → 2508, 128 → 40068) |
+| AWM2 | 0 | Element Count (1–128) | 4 + 313 · elements (8 → 2508, 128 → 40068) |
 | Drum | 1 | 73 (number of keys) | 4968 |
 | FM-X | 2 | 82 (length of the pre-operator block) | 1148 |
 | AN-X | 3 | 110 (length of the pre-oscillator block) | 689 |
 
 **Link markers** in Part Common rel 5763/5764: parts 1 … P−1 hold `(1, engine code of the next part)`. The last part holds `(magic of part 1's engine, 0)`; these two bytes coincide with the last byte of the first block's u32 and the first data byte. The engine order can therefore be read from the file.
 
+**AWM2 Element Count:** the AWM2 magic is the Element Count (1–128; ESP's *Element Count* in Part Settings, also stored in Part Common rel 200). Drum (73 keys), FM-X (8 operators) and AN-X (3 oscillators) have fixed block sizes. The values 73, 82 and 110 are also valid AWM2 Element Counts, so a reader takes the engine of part N ≥ 2 from the link marker of part N−1 and, for part 1, compares the magic with Part Common rel 200; the chain of block sizes must end exactly at the final `00`. `esp_layout.walk_engine_blocks()` does this.
+
 **End of blob:** after the last block follows one `00`.
 - **Y2L file:** the performance data ends directly after this `00` (for example 13150 bytes for one AN-X part).
-- **ESP state:** after the `00` follows padding up to the next 4-byte boundary (0–3 bytes, content varies) and then `00 00 00 00 01 00 00 00`. The state blob length is always divisible by 4. 
+- **ESP state:** after the `00` follows padding up to the next 4-byte boundary (0–3 bytes, content varies) and then `00 00 00 00 01 00 00 00`. The state blob length is always divisible by 4. **ESP hangs if the padding is missing.**
 
 **Verification**
 
@@ -99,7 +101,7 @@ u32 8   | 8 × operator (123 B): u32 39 | 39 flags | u32 76 | 76 B data         
 
 **AWM2 (4 + 313·n bytes)**
 ```
-u32 n (element slots, 8…128)
+u32 n (Element Count, 1…128)
 n × element (313 B):
    u32 43  | 43 B: element switch, key on delay sync, half damper, extended LFO + 39 flags
    u32 40  | 40 B: group, waveform, pan, XA, note/velocity limits, connect, key on delay
@@ -115,6 +117,7 @@ u32 73 (keys) | 73 × key (68 B): u32 64 | 64 B key data
 ```
 Key 1 data = Drum block start + 9; key k = key 1 + 68·(k−1). **Key k plays MIDI note 23 + k** (key 1 = note 24 = C0 with C3 = 60, key 73 = note 96).
 
+A sweep of every byte in the AN-X (279 bytes) and FM-X blocks (128 bytes up to operator 1) that ESP does not expose found **no hidden parameters**: all effects came from the length/count fields (ESP hangs or goes silent) or from the 39 flags (no effect).
 
 ## 4. Performance Common
 
@@ -732,7 +735,7 @@ ESP does not expose Coarse/Fine as parameters. They are at O1 rel 211/213 (abs 1
 
 ## 8. AWM2 engine – element fields
 
-Block size 4 + 313 · element slots, magic = number of slots, engine code 0. Element 1 data starts at block start + 9 (abs **12469** with one part); **Rel** below is measured from that point, element n = + 313·(n−1). Fields in sub-blocks 2–5 are u16 LE; the listed offset is the low byte. Abs = 12469 + rel for element 1 of a single AWM2 part.
+Block size 4 + 313 · Element Count, magic = Element Count (1–128, also Part Common rel 200), engine code 0. Element 1 data starts at block start + 9 (abs **12469** with one part); **Rel** below is measured from that point, element n = + 313·(n−1). Fields in sub-blocks 2–5 are u16 LE; the listed offset is the low byte. Abs = 12469 + rel for element 1 of a single AWM2 part.
 
 Status: **A** = audible effect confirmed, **R** = value range confirmed (ESP clamps on save), **S** = offset known, no audible effect in the test signal (not contradicted, not confirmed).
 
@@ -904,7 +907,7 @@ Block size 4968, magic 73, engine code 1. Key 1 data starts at block start + 9 (
 
 ## 10. Rules for writers
 
-1. **Never change the u32 length/count fields** (block magic, the AN-X/FM-X sub-block lengths 110/3/2/34 and 82/70/8, the unit flag/data lengths 39/78/30/76, the element sub-block lengths 43/40/54/48/108 and the drum key length 64). Changing the number of AWM2 elements requires rebuilding the block.
+1. **Never change the u32 length/count fields** (block magic, the AN-X/FM-X sub-block lengths 110/3/2/34 and 82/70/8, the unit flag/data lengths 39/78/30/76, the element sub-block lengths 43/40/54/48/108 and the drum key length 64). ESP hangs or goes silent. Changing the number of AWM2 elements requires rebuilding the block.
 2. **Zero the high byte of 2-byte fields.** If the high byte is non-zero ESP uses the large value at runtime (full pan, maximum attack, silence) but writes 0 when it saves. Exceptions where the high byte is part of the value: waveform number (0–29), filter cutoff and HPF cutoff (0–3), and every AN-X/FM-X field listed with 2 bytes in sections 6–7.
 3. **Keep the 39 flags** of every unit unchanged (default 1).
 4. **Drum key rel 2** must be 0 (non-zero silences the key).

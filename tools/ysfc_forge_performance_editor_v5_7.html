@@ -1532,26 +1532,43 @@ function espRows(area, base, keys) {
 // ─── ENGINE POOL ──────────────────────────────────────────────────
 // S = 6701 + P*5765 - 6; each block = 00 + u32 BE magic + data; ESP rel 0 = start + 5.
 const ESP_REL0_PART1 = 12465;
-function engineBlocks(blob) {
-  const out = [];
-  if (!blob || blob.length < 6700) return out;
+// AWM2 magic = Element Count (1–128). 73, 82 and 110 are also the Drum, FM-X
+// and AN-X magics; the engine is taken from the previous part's link marker
+// (Part Common rel 5763 = 1, rel 5764 = engine code) or, for part 1, from the
+// Element Count at Part Common rel 200, and the whole chain must fit.
+function walkEnginePool(blob) {
+  if (!blob || blob.length < 6700) return [];
   const n = blob[6695];
-  if (!(n >= 1 && n <= 16)) return out;
-  let pos = 6701 + n * 5765 - 6;
-  for (let p = 1; p <= n; p++) {
-    if (pos + 5 > blob.length) break;
+  if (!(n >= 1 && n <= 16)) return [];
+  const FIXED = { 73: ['Drum', 4968], 82: ['FMX', 1148], 110: ['ANX', 689] };
+  const CODE = ['AWM2', 'Drum', 'FMX', 'ANX'];
+  const cands = (p, m) => {
+    const list = [];
+    if (FIXED[m]) list.push(FIXED[m]);
+    if (m >= 1 && m <= 128) list.push(['AWM2', 4 + 313 * m]);
+    if (list.length > 1) {
+      let want = null;
+      if (p > 1) {
+        const pc = 6701 + (p - 2) * 5765;
+        if (blob[pc + 5763] === 1) want = CODE[blob[pc + 5764]];
+      } else if (blob[6701 + 200] === m) want = 'AWM2';
+      if (want) list.sort((a, b) => (b[0] === want) - (a[0] === want));
+    }
+    return list;
+  };
+  const walk = (p, pos) => {
+    if (p > n) return (pos < blob.length && blob[pos] === 0) ? [] : null;
+    if (pos + 5 > blob.length) return null;
     const m = ((blob[pos+1] << 24) | (blob[pos+2] << 16) | (blob[pos+3] << 8) | blob[pos+4]) >>> 0;
-    let engine, size;
-    if (m === 73) { engine = 'Drum'; size = 4968; }
-    else if (m === 82) { engine = 'FMX'; size = 1148; }
-    else if (m === 110) { engine = 'ANX'; size = 689; }
-    else if ([8, 16, 32, 64, 128].includes(m)) { engine = 'AWM2'; size = 4 + 313 * m; }
-    else break;
-    out.push({ part: p, engine, start: pos, rel0: pos + 5, size, magic: m });
-    pos += size;
-  }
-  return out;
+    for (const [engine, size] of cands(p, m)) {
+      const rest = walk(p + 1, pos + size);
+      if (rest) return [{ part: p, engine, start: pos, rel0: pos + 5, size, magic: m }].concat(rest);
+    }
+    return null;
+  };
+  return walk(1, 6701 + n * 5765 - 6) || [];
 }
+function engineBlocks(blob) { return walkEnginePool(blob); }
 // Offset to add to a part-1 engine address (ESP rel 0 = 12465) for part n.
 function engDelta(n) {
   const b = (S.engineBlocks || [])[n - 1];
@@ -1565,7 +1582,7 @@ function awm2ElemBase(e) { return AWM2_ELEM1_BASE + (e-1)  * AWM2_ELEM_STRIDE + 
 function drumKeyBase(k)  { return DRUM_KEY1_BASE  + (k-1)  * DRUM_KEY_STRIDE  + engDelta(S.currentPart); }
 function anxOscBase(o)   { return ANX_OSC_BASES[o] + engDelta(S.currentPart); }
 
-// AWM2 element slots of the current part = the AWM2 block magic (8…128)
+// AWM2 Element Count of the current part = the AWM2 block magic (1…128)
 function getAWM2ElemCount() {
   const b = (S.engineBlocks || [])[S.currentPart - 1];
   return (b && b.engine === 'AWM2') ? b.magic : AWM2_ELEM_COUNT;

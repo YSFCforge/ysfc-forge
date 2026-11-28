@@ -1087,7 +1087,7 @@
 <script>
 // Modern (MODX M / MONTAGE M / ESP) blob layout follows the ESP-measured
 // engine pool: S = 6701 + P*5765 - 6, block = 00 + u32 BE magic + data,
-// AWM2 magic = element slots (8/16/32/64/128, block 4 + 313*n bytes)
+// AWM2 magic = Element Count (1–128, block 4 + 313*n bytes)
 // (docs/ESP_ENGINE_REFERENCE.md).
 
 /* ============================================================
@@ -5455,13 +5455,16 @@ function applyI18n() {
   const _Y2L_ENGINE_SIZE = { 0: 2503, 1: 4963, 2: 1143, 3: 684 };
   const _ENGINE_MAGIC_TO_TYPE = { 0x08: 0, 0x49: 1, 0x52: 2, 0x6e: 3 };
   const _ENGINE_TYPE_TO_MAGIC = { 0: 0x08, 1: 0x49, 2: 0x52, 3: 0x6e };
-  // Long (Y2L) layout: AWM2 parts may hold 8, 16, 32, 64 or 128 element slots;
-  // the magic is the slot count and the engine data is 313*n − 1 bytes.
-  const _AWM2_SLOT_MAGICS = [0x08, 0x10, 0x20, 0x40, 0x80];
-  function _y2lEngineSizeByMagic(magic) {
-    if (_AWM2_SLOT_MAGICS.includes(magic)) return 313 * magic - 1;
+  // Long (Y2L) layout: the AWM2 magic is the Element Count (1–128) and the
+  // engine data is 313*n − 1 bytes. 73, 82 and 110 are also Drum, FM-X and
+  // AN-X magics, so a magic can have two candidate sizes.
+  const _AWM2_ELEMENT_MAX = 128;
+  function _y2lEngineSizesByMagic(magic) {
+    const out = [];
     const t = _ENGINE_MAGIC_TO_TYPE[magic];
-    return t == null ? 0 : _Y2L_ENGINE_SIZE[t];
+    if (t != null && t !== 0) out.push(_Y2L_ENGINE_SIZE[t]);
+    if (magic >= 1 && magic <= _AWM2_ELEMENT_MAX) out.push(313 * magic - 1);
+    return out;
   }
 
   function _plusByte(v, add) { return ((v || 0) + add) & 0xff; }
@@ -5661,22 +5664,22 @@ function applyI18n() {
 
   function _validateLongEngineRegion(blob, nParts, engineStart, firstType) {
     if (!blob || !(nParts >= 1 && nParts <= 16) || firstType < 0 || firstType > 3) return false;
-    let pos = engineStart;
     // The first block's magic is the last byte of the u32 in front of engineStart.
-    let magic = engineStart >= 2 ? blob[engineStart - 2] : _ENGINE_TYPE_TO_MAGIC[firstType];
-    if (firstType !== 0 || !_AWM2_SLOT_MAGICS.includes(magic)) magic = _ENGINE_TYPE_TO_MAGIC[firstType];
-    for (let i = 0; i < nParts; i++) {
-      const sz = _y2lEngineSizeByMagic(magic);
-      if (!sz || pos + sz > blob.length) return false;
-      pos += sz;
-      if (i < nParts - 1) {
-        if (pos + 5 > blob.length) return false;
-        magic = blob[pos+3];
-        if (!_y2lEngineSizeByMagic(magic)) return false;
-        pos += 5;
+    let first = engineStart >= 2 ? blob[engineStart - 2] : _ENGINE_TYPE_TO_MAGIC[firstType];
+    if (firstType !== 0) first = _ENGINE_TYPE_TO_MAGIC[firstType];
+    const fits = (i, pos, magic) => {
+      for (const sz of _y2lEngineSizesByMagic(magic)) {
+        if (i === 0 && firstType === 0 && sz !== 313 * magic - 1) continue;
+        if (i === 0 && firstType !== 0 && sz === 313 * magic - 1) continue;
+        const end = pos + sz;
+        if (end > blob.length) continue;
+        if (i === nParts - 1) { if (end === blob.length) return true; continue; }
+        if (end + 5 > blob.length) continue;
+        if (fits(i + 1, end + 5, blob[end + 3])) return true;
       }
-    }
-    return pos === blob.length;
+      return false;
+    };
+    return fits(0, engineStart, first);
   }
 
   function isESP300ModernDPFMBlob(blob) {

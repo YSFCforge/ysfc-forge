@@ -1052,7 +1052,7 @@ main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
         <div class="cl-version">
           <div class="cl-head"><span class="cl-ver">v1.24</span><span class="cl-date">2026-11-28</span></div>
           <ul>
-            <li>Detaljvyn läser parter och motorer ur motorpoolen (ESP-uppmätt layout): volym, pan, AEG-offset, filtertyp och cutoff per part, även för blandade motorer</li>
+            <li>Detaljvyn läser parter och motorer ur motorpoolen (ESP-uppmätt layout): volym, pan, AEG-offset, filtertyp och cutoff per part, även för blandade motorer och AWM2-parter med 1–128 element</li>
           </ul>
         </div>
         <div class="cl-version">
@@ -2428,6 +2428,43 @@ function dragEnd() {
 // ═══════════════════════════════════════════════════════
 // Detail modal — reads parameters using Serializer v5.10 knowledge
 // ═══════════════════════════════════════════════════════
+// AWM2 magic = Element Count (1–128). 73, 82 and 110 are also the Drum, FM-X
+// and AN-X magics; the engine is taken from the previous part's link marker
+// (Part Common rel 5763 = 1, rel 5764 = engine code) or, for part 1, from the
+// Element Count at Part Common rel 200, and the whole chain must fit.
+function walkEnginePool(blob) {
+  if (!blob || blob.length < 6700) return [];
+  const n = blob[6695];
+  if (!(n >= 1 && n <= 16)) return [];
+  const FIXED = { 73: ['Drum', 4968], 82: ['FMX', 1148], 110: ['ANX', 689] };
+  const CODE = ['AWM2', 'Drum', 'FMX', 'ANX'];
+  const cands = (p, m) => {
+    const list = [];
+    if (FIXED[m]) list.push(FIXED[m]);
+    if (m >= 1 && m <= 128) list.push(['AWM2', 4 + 313 * m]);
+    if (list.length > 1) {
+      let want = null;
+      if (p > 1) {
+        const pc = 6701 + (p - 2) * 5765;
+        if (blob[pc + 5763] === 1) want = CODE[blob[pc + 5764]];
+      } else if (blob[6701 + 200] === m) want = 'AWM2';
+      if (want) list.sort((a, b) => (b[0] === want) - (a[0] === want));
+    }
+    return list;
+  };
+  const walk = (p, pos) => {
+    if (p > n) return (pos < blob.length && blob[pos] === 0) ? [] : null;
+    if (pos + 5 > blob.length) return null;
+    const m = ((blob[pos+1] << 24) | (blob[pos+2] << 16) | (blob[pos+3] << 8) | blob[pos+4]) >>> 0;
+    for (const [engine, size] of cands(p, m)) {
+      const rest = walk(p + 1, pos + size);
+      if (rest) return [{ part: p, engine, start: pos, rel0: pos + 5, size, magic: m }].concat(rest);
+    }
+    return null;
+  };
+  return walk(1, 6701 + n * 5765 - 6) || [];
+}
+
 function readPerfDetail(perf) {
   // Blob offsets per docs/ESP_ENGINE_REFERENCE.md: Part Common N at
   // 6701 + (N-1)*5765; engine pool S = 6701 + P*5765 - 6, each block
@@ -2440,19 +2477,7 @@ function readPerfDetail(perf) {
 
   const n_parts = Math.max(1, Math.min(16, u8(6695) || 1));
   const sceneCount = n_parts;
-  const blocks = [];
-  let pos = 6701 + n_parts * 5765 - 6;
-  for (let p = 0; p < n_parts && pos + 5 <= plen; p++) {
-    const m = ((u8(pos+1) << 24) | (u8(pos+2) << 16) | (u8(pos+3) << 8) | u8(pos+4)) >>> 0;
-    let eng, size;
-    if (m === 73) { eng = 'Drum'; size = 4968; }
-    else if (m === 82) { eng = 'FMX'; size = 1148; }
-    else if (m === 110) { eng = 'ANX'; size = 689; }
-    else if ([8,16,32,64,128].includes(m)) { eng = 'AWM2'; size = 4 + 313 * m; }
-    else break;
-    blocks.push({ eng, start: pos, rel0: pos + 5 });
-    pos += size;
-  }
+  const blocks = walkEnginePool(b).map(x => Object.assign({ eng: x.engine }, x));
   const engKey = blocks[0] ? (blocks[0].eng === 'Drum' ? 'AWM2' : blocks[0].eng) : 'AWM2';
 
   const perfVol = u8(68);

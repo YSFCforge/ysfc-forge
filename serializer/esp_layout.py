@@ -6,7 +6,8 @@ MODX M and MONTAGE M (performance blob in Y2L/Y2A/Y2B, identical to the
 DPFM payload of an ESP state). The legacy formats (MODX, MODX+, MONTAGE
 classic: X7L/X8L/X7A/X8A) use a different layout and are not covered.
 
-See full description is in docs/ESP_ENGINE_REFERENCE.md.
+Every offset, size and encoding below was measured in ESP. The full
+description is in docs/ESP_ENGINE_REFERENCE.md.
 
 Offsets are blob offsets: offset 0 is the first byte of the performance blob
 (the `00 00 00 15` name prefix of Performance Common).
@@ -39,8 +40,9 @@ UNIT_DATA_FROM_BLOCK = 9          # AWM2 element 1 / Drum key 1 data = block sta
 
 ENGINE_CODE = {'AWM2': 0, 'Drum': 1, 'FM-X': 2, 'AN-X': 3}
 ENGINE_BY_CODE = {v: k for k, v in ENGINE_CODE.items()}
-ENGINE_MAGIC = {'Drum': 73, 'FM-X': 82, 'AN-X': 110}   # AWM2: number of element slots
-AWM2_ELEMENT_SLOTS = (8, 16, 32, 64, 128)
+ENGINE_MAGIC = {'Drum': 73, 'FM-X': 82, 'AN-X': 110}   # AWM2: Element Count
+AWM2_ELEMENT_MIN, AWM2_ELEMENT_MAX = 1, 128
+AWM2_ELEMENT_COUNT_REL = 200      # Part Common: Element Count (= AWM2 block magic)
 AWM2_ELEMENT_STRIDE = 313
 DRUM_KEY_COUNT = 73
 DRUM_KEY_STRIDE = 68
@@ -61,8 +63,8 @@ HIGH_BYTE_FIELDS_DRUM = {'waveform_number': 29, 'filter_cutoff': 3, 'hpf_cutoff'
 def engine_block_size(engine: str, awm2_elements: int = 8) -> int:
     """Size of one engine block in the pool."""
     if engine == 'AWM2':
-        if awm2_elements not in AWM2_ELEMENT_SLOTS:
-            raise ValueError(f'AWM2 element slots must be one of {AWM2_ELEMENT_SLOTS}')
+        if not AWM2_ELEMENT_MIN <= awm2_elements <= AWM2_ELEMENT_MAX:
+            raise ValueError(f'AWM2 Element Count must be {AWM2_ELEMENT_MIN}..{AWM2_ELEMENT_MAX}')
         return 4 + AWM2_ELEMENT_STRIDE * awm2_elements
     return {'Drum': 4968, 'FM-X': 1148, 'AN-X': 689}[engine]
 
@@ -79,31 +81,62 @@ def engine_pool_start(num_parts: int) -> int:
     return PART_COMMON_BASE + num_parts * PART_COMMON_SIZE - 6
 
 
+def _engine_candidates(magic: int) -> list[str]:
+    """Engines a block magic can denote. 73, 82 and 110 are also valid AWM2
+    Element Counts."""
+    fixed = {v: k for k, v in ENGINE_MAGIC.items()}.get(magic)
+    awm2 = AWM2_ELEMENT_MIN <= magic <= AWM2_ELEMENT_MAX
+    return [e for e in (fixed, 'AWM2' if awm2 else None) if e]
+
+
+def _block_size(engine: str, magic: int) -> int:
+    return engine_block_size(engine, magic) if engine == 'AWM2' else engine_block_size(engine)
+
+
 def walk_engine_blocks(blob: bytes) -> list[dict]:
     """Return one dict per part: part, engine, start, size, magic, rel0.
-    Reads P from 6695 and each block's u32 magic; validates the chain."""
+
+    Reads P from 6695 and each block's u32 magic. A magic of 73, 82 or 110 is
+    either Drum/FM-X/AN-X or an AWM2 part with that Element Count; the engine
+    is taken from the link marker of the previous part (Part Common rel 5764)
+    and, for part 1, from Part Common rel 200 (Element Count). The chain is
+    accepted only if every block fits and the pool ends with 00."""
     n = blob[PART_COUNT_OFFSET]
     if not 1 <= n <= 16:
         raise ValueError(f'invalid part count {n}')
-    pos = engine_pool_start(n)
-    out = []
-    for part in range(1, n + 1):
+
+    def preferred(part: int, magic: int) -> list[str]:
+        cands = _engine_candidates(magic)
+        if len(cands) < 2:
+            return cands
+        if part > 1:
+            pc = part_common_base(part - 1)
+            if blob[pc + PART_LINK_REL] == 1:
+                want = ENGINE_BY_CODE.get(blob[pc + PART_LINK_REL + 1])
+                if want in cands:
+                    return [want] + [c for c in cands if c != want]
+        elif blob[part_common_base(1) + AWM2_ELEMENT_COUNT_REL] == magic:
+            return ['AWM2'] + [c for c in cands if c != 'AWM2']
+        return cands
+
+    def walk(part: int, pos: int) -> list[dict] | None:
+        if part > n:
+            return [] if pos < len(blob) and blob[pos] == 0 else None
+        if pos + 5 > len(blob):
+            return None
         magic = int.from_bytes(blob[pos + 1:pos + 5], 'big')
-        if magic == 73:
-            eng, size = 'Drum', 4968
-        elif magic == 82:
-            eng, size = 'FM-X', 1148
-        elif magic == 110:
-            eng, size = 'AN-X', 689
-        elif magic in AWM2_ELEMENT_SLOTS:
-            eng, size = 'AWM2', engine_block_size('AWM2', magic)
-        else:
-            raise ValueError(f'part {part}: unknown engine magic {magic} at {pos + 1}')
-        out.append(dict(part=part, engine=eng, start=pos, size=size, magic=magic,
-                        rel0=pos + ESP_REL0_FROM_BLOCK))
-        pos += size
-    if pos >= len(blob) or blob[pos] != 0:
-        raise ValueError('engine pool does not end with 00')
+        for eng in preferred(part, magic):
+            size = _block_size(eng, magic)
+            rest = walk(part + 1, pos + size)
+            if rest is not None:
+                return [dict(part=part, engine=eng, start=pos, size=size, magic=magic,
+                             rel0=pos + ESP_REL0_FROM_BLOCK)] + rest
+        return None
+
+    out = walk(1, engine_pool_start(n))
+    if out is None:
+        raise ValueError('engine pool does not match the part count (unknown magic, '
+                         'wrong block size or missing 00 at the end)')
     return out
 
 
@@ -116,11 +149,11 @@ def build_engine_pool_tail(blob_end: int, esp_state: bool) -> bytes:
     return b'\x00' + b'\x00' * ((-n) % 4) + ESP_STATE_TAIL
 
 
-def link_markers(engines: list[str], awm2_slots_part1: int = 8) -> list[tuple[int, int]]:
+def link_markers(engines: list[str], awm2_elements_part1: int = 8) -> list[tuple[int, int]]:
     """Part Common rel 5763/5764 for each part of a performance."""
     out = [(1, ENGINE_CODE[engines[i + 1]]) for i in range(len(engines) - 1)]
     first = engines[0]
-    out.append((awm2_slots_part1 if first == 'AWM2' else ENGINE_MAGIC[first], 0))
+    out.append((awm2_elements_part1 if first == 'AWM2' else ENGINE_MAGIC[first], 0))
     return out
 
 
@@ -1090,6 +1123,9 @@ PART_COMMON = {'part_mode': (30,
                        {'type': 'linear', 'scale': 1.0, 'offset': -0.0},
                        ('0', '127'),
                        'Motion Seq Random'),
+ # AWM2 Element Count = AWM2 block magic; other engines keep 8. Changing it
+ # resizes the engine block (4 + 313 * n bytes).
+ 'element_count': (200, 1, {'type': 'linear', 'scale': 1.0, 'offset': 0.0}, ('1', '128'), 'Element Count'),
  'detune': (216, 1, {'type': 'linear', 'scale': 10.0, 'offset': 128.0}, ('-12.8Hz', '+12.7Hz'), 'Detune'),
  'note_shift': (218, 1, {'type': 'linear', 'scale': 1.0, 'offset': 64.0}, ('-48', '+48'), 'Note Shift'),
  'legato_slope': (230,

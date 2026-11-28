@@ -1,6 +1,6 @@
 # ESP-motorreferens – performancedata för MODX M / MONTAGE M
 
-Referens för YSFC Forge. 
+Referens för YSFC Forge. Inget är härlett från andra format.
 
 **Omfattning:** ESP, MODX M och MONTAGE M (M-generationen: performance-blobbar i Y2L/Y2A/Y2B). Legacy-formaten (MODX, MODX+, MONTAGE classic: X7L/X8L/X7A/X8A …) har en annan, kortare layout och **omfattas inte** av detta dokument.
 
@@ -44,16 +44,18 @@ Varje block börjar med en `00`-byte (avslutningen av föregående struktur) fö
 
 | Motor | Motorkod (länk) | Magic (u32 på blockstart + 1) | Blockstorlek |
 |---|---:|---:|---:|
-| AWM2 | 0 | antal element-platser (8, 16, 32, 64, 128) | 4 + 313 · element (8 → 2508, 128 → 40068) |
+| AWM2 | 0 | Element Count (1–128) | 4 + 313 · element (8 → 2508, 128 → 40068) |
 | Drum | 1 | 73 (antal keys) | 4968 |
 | FM-X | 2 | 82 (längd på pre-operator-blocket) | 1148 |
 | AN-X | 3 | 110 (längd på pre-oscillator-blocket) | 689 |
 
 **Länkmarkörer** i Part Common rel 5763/5764: part 1 … P−1 har `(1, motorkod för nästa part)`. Sista parten har `(magic för part 1:s motor, 0)`; dessa två byte sammanfaller med sista byten i första blockets u32 och första databyten. Motorordningen kan alltså läsas ur filen.
 
+**AWM2 Element Count:** AWM2-magic är Element Count (1–128; ESP:s *Element Count* under Part Settings, lagras även i Part Common rel 200). Drum (73 tangenter), FM-X (8 operatorer) och AN-X (3 oscillatorer) har fasta blockstorlekar. Värdena 73, 82 och 110 är också giltiga AWM2-elementantal, så en läsare tar motorn för part N ≥ 2 från länkmarkören i part N−1 och, för part 1, jämför magic med Part Common rel 200; kedjan av blockstorlekar måste sluta exakt vid sista `00`. `esp_layout.walk_engine_blocks()` gör detta.
+
 **Blobbens slut:** efter sista blocket följer en `00`.
 - **Y2L-fil:** performancedatat slutar direkt efter denna `00` (t.ex. 13150 byte för en AN-X-part).
-- **ESP-state:** efter `00` följer utfyllnad till nästa 4-bytegräns (0–3 byte, innehållet varierar) och sedan `00 00 00 00 01 00 00 00`. State-blobbens längd är alltid delbar med 4. 
+- **ESP-state:** efter `00` följer utfyllnad till nästa 4-bytegräns (0–3 byte, innehållet varierar) och sedan `00 00 00 00 01 00 00 00`. State-blobbens längd är alltid delbar med 4. **ESP hänger sig om utfyllnaden saknas.**
 
 **Verifiering**
 
@@ -99,7 +101,7 @@ u32 8   | 8 × operator (123 B): u32 39 | 39 flaggor | u32 76 | 76 B data       
 
 **AWM2 (4 + 313·n byte)**
 ```
-u32 n (element-platser, 8…128)
+u32 n (Element Count, 1…128)
 n × element (313 B):
    u32 43  | 43 B: element switch, key on delay sync, half damper, extended LFO + 39 flaggor
    u32 40  | 40 B: group, waveform, pan, XA, note-/velocity-gränser, connect, key on delay
@@ -733,7 +735,7 @@ ESP exponerar inte Coarse/Fine som parametrar. De ligger på O1 rel 211/213 (abs
 
 ## 8. AWM2-motorn – elementfält
 
-Blockstorlek 4 + 313 · element-platser, magic = antal platser, motorkod 0. Element 1:s data börjar på blockstart + 9 (abs **12469** med en part); **Rel** nedan räknas därifrån, element n = + 313·(n−1). Fälten i delblock 2–5 är u16 LE; angiven offset är den låga byten. Abs = 12469 + rel för element 1 i en ensam AWM2-part.
+Blockstorlek 4 + 313 · Element Count, magic = Element Count (1–128, även Part Common rel 200), motorkod 0. Element 1:s data börjar på blockstart + 9 (abs **12469** med en part); **Rel** nedan räknas därifrån, element n = + 313·(n−1). Fälten i delblock 2–5 är u16 LE; angiven offset är den låga byten. Abs = 12469 + rel för element 1 i en ensam AWM2-part.
 
 Status: **A** = hörbar effekt bekräftad, **R** = värdeintervall bekräftat (ESP begränsar vid sparning), **S** = offset känd, ingen hörbar effekt med testsignalen (inte motsagd, inte bekräftad).
 
@@ -905,7 +907,7 @@ Blockstorlek 4968, magic 73, motorkod 1. Key 1:s data börjar på blockstart + 9
 
 ## 10. Regler för skrivare
 
-1. **Ändra aldrig u32-fälten för längd/antal** (blockets magic, AN-X/FM-X-delblockens längder 110/3/2/34 och 82/70/8, enheternas flagg-/datalängder 39/78/30/76, elementets delblockslängder 43/40/54/48/108 och drum-keyns längd 64). Att ändra antalet AWM2-element kräver att blocket byggs om.
+1. **Ändra aldrig u32-fälten för längd/antal** (blockets magic, AN-X/FM-X-delblockens längder 110/3/2/34 och 82/70/8, enheternas flagg-/datalängder 39/78/30/76, elementets delblockslängder 43/40/54/48/108 och drum-keyns längd 64). ESP hänger sig eller tystnar. Att ändra antalet AWM2-element kräver att blocket byggs om.
 2. **Nolla den höga byten i 2-bytefält.** Om den höga byten ≠ 0 använder ESP det stora värdet vid uppspelning (full panorering, maximal attack, tystnad) men skriver 0 när statet sparas. Undantag där den höga byten ingår i värdet: waveform-nummer (0–29), filter cutoff och HPF cutoff (0–3) samt alla AN-X/FM-X-fält som anges med 2 byte i avsnitt 6–7.
 3. **Behåll de 39 flaggorna** i varje enhet oförändrade (default 1).
 4. **Drum key rel 2** ska vara 0 (värde ≠ 0 tystar keyn).

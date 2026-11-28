@@ -6,7 +6,7 @@ Softsynth Plugin) Y2L-format (Performance container med EPFM/DPFM-chunks och
 engine-pool). Gäller enbart M-generationen; legacy-format hanteras av
 ysfc_serializer_classic.py.
 
-Referensdokument: docs/ESP_ENGINE_REFERENCE.md och
+Referensdokument: docs/ESP_ENGINE_REFERENCE.md (ESP-uppmätt layout) och
 docs/YSFC_FORGE_FULL_CONTEXT.md. Den ESP-verifierade layouten finns som
 tabeller och hjälpfunktioner i esp_layout.py.
 
@@ -83,8 +83,9 @@ except ImportError:
 NOISE = {23, 24, 51, 387, 698, 699, 6723, 6724, 6725, 7399, 7400}
 # Timestamp/checksum bytes updated by MODX on every Store — ignored in diffs:
 MODX_TIMESTAMP_BYTES = {23, 24, 6724, 6725} # confirmede
-# CA+17 (abs = CA_PART_BASE + idx*22 + 17) is also MODX-internal —
-# ignored during patch-editing (confirmednot visible in ESP)
+# CA+17 (abs = CA base + idx*22 + 17) is per-slot data (default 192, varies in
+# preset slots; written by the Sysex Converter as depth + 128). Its ESP UI label
+# is not confirmed, so the editor copies it unchanged.
 # Drum-key collateral bytes — updated on any drum-key edit:
 DRUM_COLLATERAL_BYTES = {6715, 6716, 6721} # ignore for round-trip on Drum
 
@@ -140,7 +141,7 @@ PART_VOLUME_PAYLOAD_OFFSET = 103
 # ── ENGINE-BLOCK STRUKTUR ─────────────────────────────────────────
 # Motorpoolen börjar på S = 6701 + P*5765 - 6 och innehåller ett block per
 # part i part-ordning (motorerna kan blandas). Varje block börjar med 00 +
-# u32 BE magic (AN-X 110, FM-X 82, Drum 73, AWM2 = antal element-platser);
+# u32 BE magic (AN-X 110, FM-X 82, Drum 73, AWM2 = Element Count 1–128);
 # ESP rel 0 = blockstart + 5. Se esp_layout.walk_engine_blocks().
 
 # Blockstorlek i poolen utan resp. med 5 byte prefix
@@ -206,17 +207,26 @@ def parse_subblob_layout(blob: bytes) -> list:
     # - Part 1's egen engine = vad sista parts marker säger
     
     engines = ['???'] * max_part
-    
+
+    # Motorpoolen är auktoritativ (hanterar alla AWM2-elementantal).
+    try:
+        from esp_layout import walk_engine_blocks
+        names = {'AWM2': 'AWM2', 'Drum': 'Drum', 'FM-X': 'FMX', 'AN-X': 'ANX'}
+        engines = [names[b['engine']] for b in walk_engine_blocks(blob)]
+    except (ValueError, IndexError, ImportError):
+        pass
+
+    # Pointer-modellen används om poolen inte kan läsas.
     # Part 1 från sista parts marker
-    is_last_n, part1_engine = read_subblob_pointer(blob, max_part)
-    if is_last_n:
-        engines[0] = part1_engine
-    
-    # Part 2..N från föregående parts pointer
-    for n in range(1, max_part):
-        is_last, next_engine = read_subblob_pointer(blob, n)
-        if not is_last:
-            engines[n] = next_engine
+    if '???' in engines:
+        is_last_n, part1_engine = read_subblob_pointer(blob, max_part)
+        if is_last_n:
+            engines[0] = part1_engine
+        # Part 2..N från föregående parts pointer
+        for n in range(1, max_part):
+            is_last, next_engine = read_subblob_pointer(blob, n)
+            if not is_last:
+                engines[n] = next_engine
     
     # Normalisera engine-namn till versaler för konsistens med ENGINE_BLOCK-dict
     # (read_subblob_pointer returnerar 'Drum' men ENGINE_BLOCK-dict har 'DRUM')
@@ -935,9 +945,9 @@ PART_COMMON_REL = dict(
     filter_cutoff_offset_rel = 166,      # 6867
     resonance_offset_rel = 168,          # 6869
     # Ex Elem Sw — same byte as arpRandomSfx_rel (rel +105) in the ESP UI.
-    # Element Count — AWM2 element slots 8/16/32/64/128. The same value is the
-    # AWM2 block magic (u32 at block start + 1); the block holds 313 bytes per slot.
-    elementCount_rel = 196,  # 6897
+    # Element Count — AWM2, 1..128 (non-AWM2 parts keep 8). The same value is the
+    # AWM2 block magic (u32 at block start + 1); the block holds 313 bytes per element.
+    elementCount_rel = 200,  # 6901
     # Legato Slope — Part-level Legato Slope, u8 0..7
     legatoSlope_rel = 226,  # 6927
     pbRangeUpper_rel = 212, # 6913
@@ -1004,9 +1014,8 @@ def get_part_common_field(sub_blob_start: int, field_name: str) -> int:
 # Storlek: ~36 bytes innehållande Type-byte + 12 Param-bytes (Param1-12).
 # 
 # Layout (rel inom Part Common sub-blob):
-#   +282 = InsA Type (u8 enum, 0=Thru default, ex: 18=SPXRoom, 48=Symphonic,
-#           32=CompDistorsion, 68=MultiFX, 80=GatedReverb)
-#   +283 = InsA Sub-type/Variation (u8)
+#   +282 = InsA Type lo, +283 = InsA Type hi; TypeIndex = hi*128 + lo
+#           (FX_TYPE_INDEX, e.g. 432 = Symphonic → lo 48, hi 3)
 #   +286, +288, +290, +292, +294 = InsA Param 1-5
 #   +296, +298, +300, +302, +304 = InsA Param 6-10
 #   +306, +308, +310, +312, +314 = InsA Param 11-15
@@ -1027,7 +1036,7 @@ PER_PART_INSERTION_B_SUBTYPE_REL = 339
 PER_PART_INSERTION_B_PARAM_RELS = [342, 344, 346, 348, 350, 352, 354, 356, 358, 360, 362, 364, 366, 368, 370]
 
 # Insertion Type enum (subset verified,  ):
-# OBS: Insertion types definieras också i Section 14 i FULL_CONTEXT (57 typer totalt).
+# Fullständig typlista (89 Insertion-typer): ysfc_enums.fx_types.FX_TYPE_INDEX och FULL_CONTEXT sektion 14.
 # Detta är bara per-Part InsA Type-byten.
 INSERTION_TYPE_KNOWN = {
     0: 'Thru',
@@ -1065,8 +1074,9 @@ def get_part_insertion_b_param(sub_blob_start: int, param_idx: int) -> int:
 # ── COMMON CONTROL ASSIGN STRUCTURE ★★★★★ ──
 # UI: Common / Control / Control Assign — routea controllers till Performance-parametrar.
 # 32 slots × 22 bytes = 704 bytes totalt vid abs [2451:3155].
-# Layout sannolikt: 8 Assign Knobs × 4 Destinations per knob.
 # Verifierat med Test-AWM2-Control-ControlAssign-Source_ModWheel_...
+# Testet skriver 3 i både rel +9 och +13 (Curve Bell, Param2 3); kurvtesterna
+# i CA_PART stöder curve_type vid +9.
 
 CONTROL_ASSIGN_BASE_ABS = 2451   # Common-blob abs
 CONTROL_ASSIGN_STRIDE = 22       # bytes per slot
@@ -1076,14 +1086,14 @@ CONTROL_ASSIGN_COUNT = 32        # totalt 32 slots
 CONTROL_ASSIGN_SLOT_FIELDS = {
     0:  ('slot_signature', 'u8 const',  18),    # alltid 18
     1:  ('source_set',     'u8 bool',    0),    # 0=Off, 1=Source aktiv
-    3:  ('source_id',      'u8 enum',    8),    # 8=None, 1=ModWheel (verified)
-    5:  ('dest_param_lo',  'u8',         1),
+    3:  ('source_id',      'u8 enum',    8),    # CA_SOURCE: 1=ModWheel, 8..15=AsgnKnob1..8; default 8 (Common) / 1 (Part)
+    5:  ('dest_param_lo',  'u8',         1),    # destination idx = lo + hi*256
     6:  ('dest_param_hi',  'u8',         0),
-    9:  ('param2',         'u8',         0),
+    9:  ('curve_type',     'u8 enum',    0),    # 1=Sigmoid, 2=Threshold, 18=Harmonic, 19=Steps
     11: ('param1',         'u8',         5),
-    13: ('curve_type',     'u8 enum',    0),    # 3=Bell (verified)
+    13: ('param2',         'u8',         0),
     15: ('polarity',       'u8 enum',    0),    # 0=Uni, 1=Bi
-    17: ('slot_endmark',   'u8 const',   192),  # alltid 0xC0
+    17: ('depth',          'u16le',      192),  # raw = depth + 128
 }
 
 def get_control_assign_slot_addr(slot_idx: int) -> int:
@@ -1103,12 +1113,12 @@ def get_control_assign_field_addr(slot_idx: int, field_name: str) -> int:
 # 4 slots × 16 bytes (NOTERA: olika stride än Common ControlAssign 22b).
 # Bekräftade fält (1 slot ändras vid AT-Assign-test):
 #   rel +0 = source_set (0=Off, 1=Active)
-#   rel +2 = signature (alltid 1 baseline, ändras till 2 vid AT-source)
+#   rel +2 = destination (1=Pitch default, 9=FilterCutoff)
 #   rel +6 = param2 (0→3 i test där Param2=3)
 #   rel +8 = param1 (default 5, ändras till 4 vid Param1=4)
 #   rel +10 = curve_type (0→3 för Bell)
 #   rel +12 = polarity (0→1 för Bi)
-#   rel +14 = endmark (alltid 192=0xC0)
+#   rel +14 = 192 i alla observerade slots (motsvarar CA depth)
 # Element-switch (vilka element AT påverkar) är UI-ONLY (ej persisterat).
 
 PER_PART_MOD_SOURCE_REL_BASE = 600  # rel inom Part sub-blob (abs 7301 för Part 1)
@@ -1117,12 +1127,12 @@ PER_PART_MOD_SOURCE_COUNT = 4  # 4 slots verifierat (ytterligare slots ej bekrä
 
 PER_PART_MOD_SOURCE_FIELDS = {
     0:  ('source_set',     'u8 bool',   '0 (Off, 1=Active)'),
-    2:  ('signature',      'u8',        '1 (baseline) / 2 (AT-source)'),
+    2:  ('destination',    'u8 enum',   '1 (Pitch, default) / 9 (FilterCutoff), se AT_DESTINATION'),
     6:  ('param2',         'u8',        '0'),
     8:  ('param1',         'u8',        '5'),
     10: ('curve_type',     'u8 enum',   '0 (3=Bell)'),
     12: ('polarity',       'u8 enum',   '0 (0=Uni, 1=Bi)'),
-    14: ('endmark',        'u8 const',  '192 (always 0xC0)'),
+    14: ('depth_like',     'u8',        '192 i alla observerade slots (motsvarar CA depth)'),
 }
 
 def get_part_mod_source_slot_addr(sub_blob_start: int, slot_idx: int) -> int:
@@ -1131,42 +1141,23 @@ def get_part_mod_source_slot_addr(sub_blob_start: int, slot_idx: int) -> int:
         raise ValueError(f'slot_idx must be 0..{PER_PART_MOD_SOURCE_COUNT-1}')
     return sub_blob_start + PER_PART_MOD_SOURCE_REL_BASE + slot_idx * PER_PART_MOD_SOURCE_STRIDE
 
-# ── PER-PART CONTROL ASSIGN-tabell ★★★★★ ──
-# Per-Part Control Assigns vid Part rel +1520..+1695.
-# 8 slots × 22 bytes stride (samma stride som Common Control Assign).
-# Detta är "Part 1 Assign 1-8" i ESP-pluginens UI (bild 18, 31).
-# Source = AsgnKnob 1-8 från Common, Destination = Part-specifika params.
-#
-# Verifierat via Test-AMW2_Part_ControlAssign_destination1-8:
-# Destination-byten (+2) ändrades 1→8/9/10/11/12/13/14/15 för slot 1..8.
+# ── PER-PART CONTROL ASSIGN-tabell (CA_PART) ★★★★★ ──
+# Part Common rel 1519..2222 (abs 8220 för Part 1): 32 slots × 22 bytes,
+# samma slotlayout som Common Control Assign (CONTROL_ASSIGN_SLOT_FIELDS).
+# Standardvärde för source (rel +3) är 1 (ModWheel) i CA_PART.
 
-PER_PART_CONTROL_ASSIGN_REL_BASE = 1520  # rel inom Part sub-blob (abs 8221 för Part 1)
+PER_PART_CONTROL_ASSIGN_REL_BASE = 1519
 PER_PART_CONTROL_ASSIGN_STRIDE = 22
-PER_PART_CONTROL_ASSIGN_COUNT = 8
+PER_PART_CONTROL_ASSIGN_COUNT = 32
+PER_PART_CONTROL_ASSIGN_FIELDS = CONTROL_ASSIGN_SLOT_FIELDS
 
-# Verifierat från 35 befintliga AWM2_00_Init_CA_*-tester  nya tester.
-# Slot-relativa fält:
-PER_PART_CONTROL_ASSIGN_FIELDS = {
-    0:  ('enabled',             'u8 bool',   '0 (0=inactive, 1=active)'),
-    2:  ('dest_category',       'u8',        '1 default; ändras till 8 vid alla edits (kanske "valid flag")'),
-    3:  ('dest_category_hi',    'u8',        '0'),
-    4:  ('destination_lo',      'u8 enum',   '1 (InsA Param1 default; 50=RevSend, 60=ElemLevel, 61=ElemPan, 87=HPFCutoff, 100=PartPan)'),
-    5:  ('destination_hi',      'u8',        '0 (1 för dest_lo>127: MS Length, Part Pan etc.)'),
-    8:  ('param2_or_curve_aux', 'u8',        '0 (Param2_3 → 3; Steps → 19; Threshold → 2)'),
-    10: ('param1_or_curve_pri', 'u8',        '5 default; Param1_8 → 8; Sigmoid→2, Steps→2, Threshold→0'),
-    12: ('curve_secondary',     'u8',        '0; Sigmoid→3, Threshold→1, Param2_3 → 3'),
-    14: ('polarity',            'u8 enum',   '0 (Uni=0, Bi=1) — VERIFIERAT från CA_Polarity_Bi'),
-    16: ('endmark',             'u8 const',  '192 (0xC0)'),
-    21: ('trailer',             'u8',        '18 (sannolikt extra encoding-info)'),
-}
+# Kurvtester (CA_PART), bytes vid rel +9 / +11 / +13:
+#   Default:   0 / 5 / 0
+#   Sigmoid:   0 / 2 / 3
+#   Steps:    19 / 2 / 0
+#   Threshold: 2 / 0 / 1
 
-# Curve Type-enum (kombination av +10 och +12):
-# Standard:  +10=5, +12=0   (default - "ingen kurva-edit")
-# Sigmoid:   +10=2, +12=3
-# Steps:     +10=2, +12=0, +8=19  (3 byte-konfiguration)
-# Threshold: +10=0, +12=1, +8=2
-
-# Destination enum (slot rel +4):
+# Destination enum (slot rel +5, lo-byte):
 PART_CONTROL_ASSIGN_DESTINATIONS = {
     1:   "InsA Param1 (default)",
     50:  "Rev Send",
@@ -1177,43 +1168,22 @@ PART_CONTROL_ASSIGN_DESTINATIONS = {
     118: "MS Length",
 }
 
-# Source enum (slot rel ?? — verkar lagras nånstans annorstans, kanske i Common-blob CA)
-# AsgnKnob1: använder slot 1
-# AsgnKnob2: använder slot 1+2 (med dest 8+9 i de aktiva slots)
-# AsgnKnob3-8: 3 slots med dest 8+9+10/11/12/13/14/15
-
 def get_part_control_assign_slot_addr(sub_blob_start: int, slot_idx: int) -> int:
-    """Get abs address of Per-Part Control Assign slot 0..7 for any Part."""
+    """Get abs address of Per-Part Control Assign slot 0..31 for any Part."""
     if not 0 <= slot_idx < PER_PART_CONTROL_ASSIGN_COUNT:
         raise ValueError(f'slot_idx must be 0..{PER_PART_CONTROL_ASSIGN_COUNT-1}')
     return sub_blob_start + PER_PART_CONTROL_ASSIGN_REL_BASE + slot_idx * PER_PART_CONTROL_ASSIGN_STRIDE
 
 # ── COMMON CONTROL ASSIGN-tabell ★★★★★ ──
-# Common Control Assigns vid abs 2452..3155.
-# 32 slots × 22 bytes stride (samma struktur som Part Control Assign).
-# Detta är "[COMMON] Control > Control Assign" i ESP-pluginens UI (bild 30/31).
-#
-# Verifierat via Test-AMW2_Part_ControlAssign_destination1-8 +
-# Test-AMW2_Part_AfterTouch_destination1-4:
-#   Slot enabled-flag (+0) ändras 0→1 när slot aktiveras.
-#   Destination (+2) varierar (default 8 → 8/9/10/.../15 för aktiva slots).
-#   Source (+4) ändras (default 1 → 226-233 för AT-relaterade slots).
-#
-# Common-tabellen är "global routing" — Part-tabellen är "per-part destination".
-# När man editerar AsgnKnob → Part 1 Assign 1 i UI, skrivs det till BÅDA.
+# Common Control Assigns (CA_PERF) = CONTROL_ASSIGN_BASE_ABS (2451), 32 slots × 22 bytes.
+# Detta är "[COMMON] Control > Control Assign" i ESP-pluginens UI.
+# Common-tabellen är global routing; Part-tabellen är per-part destination.
+# När man editerar AsgnKnob → Part 1 Assign 1 i UI skrivs båda.
 
-COMMON_CONTROL_ASSIGN_BASE_ABS = 2452
-COMMON_CONTROL_ASSIGN_STRIDE = 22
-COMMON_CONTROL_ASSIGN_COUNT = 32
-
-COMMON_CONTROL_ASSIGN_FIELDS = {
-    0:  ('enabled',        'u8 bool',   '0 (0=inactive, 1=active)'),
-    2:  ('destination_lo', 'u8 enum',   '8 (default, varierar)'),
-    4:  ('source_id',      'u8',        '1 (default = AsgnKnob1)'),
-    10: ('param_a',        'u8',        '5'),
-    16: ('endmark',        'u8 const',  '192 (0xC0)'),
-    21: ('trailer',        'u8',        '18 (sannolikt curve/polarity packat)'),
-}
+COMMON_CONTROL_ASSIGN_BASE_ABS = CONTROL_ASSIGN_BASE_ABS
+COMMON_CONTROL_ASSIGN_STRIDE = CONTROL_ASSIGN_STRIDE
+COMMON_CONTROL_ASSIGN_COUNT = CONTROL_ASSIGN_COUNT
+COMMON_CONTROL_ASSIGN_FIELDS = CONTROL_ASSIGN_SLOT_FIELDS
 
 def get_common_control_assign_slot_addr(slot_idx: int) -> int:
     """Get abs address of Common Control Assign slot 0..31."""
@@ -1443,13 +1413,13 @@ def set_max_active_part(blob: bytearray, max_part_idx: int) -> None:
     blob[MAX_ACTIVE_PART_BYTE] = max_part_idx
 
 # ── AWM2 ENGINE INTERNAL STRUCTURE ─────────────────────────────────
-# AWM2 block = 00 + u32 n (element slots 8/16/32/64/128) + n × 313-byte element.
+# AWM2 block = 00 + u32 n (Element Count 1..128) + n × 313-byte element.
 # Element = u32 43 | 43 B | u32 40 | 40 B | u32 54 | 54 B | u32 48 | 48 B | u32 108 | 108 B.
 # Element 1 data = block start + 9. The u32 of element n+1 is the last 4 bytes
 # of element n's slot, so the last element is 309 bytes before the block's 00.
 #
 # engine_start_abs below = block start + 6 (= the 'engine type' position used by
-# the tools; element 1 data = engine_start_abs + 3, element slots = byte at
+# the tools; element 1 data = engine_start_abs + 3, Element Count = byte at
 # engine_start_abs - 2, the low byte of the block magic).
 AWM2_HEADER_SIZE = 3   # engine_start_abs → element 1 data
 AWM2_ELEMENT_STRIDE = 313
@@ -2480,9 +2450,10 @@ def list_fx_for_slot(slot):
         return list(FX_TYPE_INDEX.keys())
     return ENUMS.fx_for_slot(slot) if hasattr(ENUMS, 'fx_for_slot') else list(FX_TYPE_INDEX.keys())
 
-# InsertionA/B base offsets (PART-relativa):
-FXA_BASE = 275 # InsertionA: PART+275
-FXB_BASE = 332 # InsertionB: PART+332
+# InsertionA/B base offsets (Part Common rel; Part 1 abs 6983 / 7039).
+# fxA+N nedan = FXA_BASE + N.
+FXA_BASE = 282 # InsertionA type lo
+FXB_BASE = 338 # InsertionB type lo
 # fxA+14: EQ Low Freq (tabellindex, default=22=250Hz) ✅
 # fxA+16: EQ Low Gain (center=64, 1raw=1dB) ✅
 # fxA+18: EQ High Freq (tabellindex, default=48=5kHz) ✅
@@ -2511,15 +2482,17 @@ FXB_BASE = 332 # InsertionB: PART+332
 # LFO Speed encoding (BÅDA FX): raw = round(Hz * 23.7045) ★★★★★
 # Datapunkter: 0.46Hz→11, 0.80Hz→19, 1.09Hz→26, 1.30Hz→31, 1.60Hz→38, 1.98Hz→47
 ANX_INSERT_FX = dict(
-    fxATypeLo=275, # u8, lo-byte of 7-bit FX type index ✅
-    fxATypeHi=276, # u8, hi-byte of 7-bit FX type index ✅
-    fxBTypeLo=332, # u8, lo-byte ✅
-    fxBTypeHi=333, # u8, hi-byte ✅
+    fxATypeLo=282, # Part Common rel, lo-byte of 7-bit FX type index ✅
+    fxATypeHi=283, # Part Common rel, hi-byte of 7-bit FX type index ✅
+    fxBTypeLo=338, # Part Common rel, lo-byte ✅
+    fxBTypeHi=339, # Part Common rel, hi-byte ✅
 )
 # Sub-blob edit-state bytes + Common-area side-effect flags (filtreras vid diff):
 ANX_PERF_NOISE = {
     22, 23, 24,                    # Sub-blob 1 timestamp + edit-state
-    66, 232, 234, 358, 376, 654,   # Common-area side-effect flags
+    66, 232, 234,                  # Common-area edit flags
+    # 358 (Arpeggio Select), 376 (Reverb Category) och 654 (Motion Seq Select)
+    # är parametrar och ingår inte.
     6724, 6725,                    # Sub-blob 2 timestamp
     7167, 7168, 7419,              # Arp/Scene edit-counters
 }
@@ -2902,7 +2875,9 @@ OPAQUE_INTERNAL_REGIONS = [
 # OBS: sista sub-blob's pointer ger Part 1's engine-magic, inte sin egen!
 # Det är ett "engine-pool-prefix" som överlappar sub-blob N's slut.
 #
-# Engine magic: ANX=110, FMX=82, Drum=73, AWM2 = element slots (8/16/32/64/128)
+# Engine magic: ANX=110, FMX=82, Drum=73, AWM2 = Element Count (1..128).
+# 73, 82 och 110 är också giltiga AWM2-elementantal; esp_layout.walk_engine_blocks()
+# avgör motorn via link-markören och blockkedjan.
 SUBBLOB_POINTER_REL = (5763, 5764)
 ENGINE_MAGIC_BYTES = {
     'ANX': 110,
@@ -2911,7 +2886,7 @@ ENGINE_MAGIC_BYTES = {
     'Drum': 73,
 }
 ENGINE_MAGIC_TO_NAME = {v: k for k, v in ENGINE_MAGIC_BYTES.items()}
-ENGINE_MAGIC_TO_NAME.update({n: 'AWM2' for n in (16, 32, 64, 128)})
+ENGINE_MAGIC_TO_NAME.update({n: 'AWM2' for n in range(1, 129) if n not in ENGINE_MAGIC_TO_NAME})
 
 def get_subblob_pointer_pos(part_idx: int) -> tuple[int, int]:
     """Returnerar (pos+0, pos+1) för Part N's pointer (1-indexerat)."""
@@ -2930,7 +2905,9 @@ def read_subblob_pointer(blob: bytes, part_idx: int) -> tuple[bool, str]:
     pos0, pos1 = get_subblob_pointer_pos(part_idx)
     marker = blob[pos0]
     next_val = blob[pos1]
-    if marker == 1:
+    # The last part is known from the part count: its marker is Part 1's magic,
+    # which can also be 1 (AWM2 with one element).
+    if marker == 1 and part_idx != get_max_active_part(blob):
         # Continuation: next sub-blob follows with engine type = next_val
         engine_name = ENGINE_TYPE_VALUES.get(next_val, f'Unknown({next_val})')
         return False, engine_name
@@ -2988,12 +2965,12 @@ ENGINE_POOL_SEPARATOR_SIZE = 5  # 3 padding + 2 magic-prefix bytes
 # Ska INTE skrivas vid patch-editing
 FMX_OP_ROUTING_MATRIX_ABS = (6730, 6793) # (start, end), default=1 all
 
-# AWM2 After Touch Assign register ★★★★★
-# Separat från CA-blocket (abs=8220+) — eget litet AT-register
-# Har sin EGEN destination-encoding (kortare lista än CA)
+# AWM2 After Touch slot 1 (Part Common rel; Part 1 abs 7301 / 7303) ★★★★★
+# Samma byte som PER_PART_MOD_SOURCE slot 0 rel +0 / +2.
+# Egen destination-encoding (kortare lista än CA).
 AWM2_AT_ASSIGN = dict(
-    atSwitch=593, # abs PART+593, u8 bool 0=Off,1=On ★★★★★
-    atDestination=595, # abs PART+595, u8 enum Pitch=1(def), FilterCutoff=9 ★★★★★
+    atSwitch=600, # u8 bool 0=Off,1=On
+    atDestination=602, # u8 enum Pitch=1(def), FilterCutoff=9
 )
 # AT Destination encoding (AWM2, ANNAN än CA_DESTINATION!):
 AT_DESTINATION = {
@@ -3961,7 +3938,7 @@ def copy_fields(
 # A part consists of its Part Common block (6701 + (N-1)*5765, 5765 bytes) and
 # its engine block in the pool. Part Common rel 5763/5764 are the link markers
 # of the performance and are not copied. A part's engine block can only be
-# replaced by a block of the same engine and size (AWM2: same element slots).
+# replaced by a block of the same engine and size (AWM2: same Element Count).
 
 # Performance Common fields used by diff_report
 COMMON_HEADER_FIELDS = {
@@ -4000,7 +3977,7 @@ def inject_part_block(path: str, engine: str, part: int, block: bytes) -> None:
     off, blob = _blob_of(bytes(data))
     (a0, a1), (b0, b1), eng = _part_spans(blob, part)
     if len(block) != (a1 - a0) + (b1 - b0):
-        raise ValueError("Block size does not match the destination part (engine or AWM2 element slots differ)")
+        raise ValueError("Block size does not match the destination part (engine or AWM2 Element Count differ)")
     data[off+a0:off+a1] = block[:a1 - a0]
     data[off+b0:off+b1] = block[a1 - a0:]
     Path(path).write_bytes(bytes(data))

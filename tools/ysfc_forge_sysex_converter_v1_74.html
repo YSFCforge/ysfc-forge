@@ -341,7 +341,7 @@ input[type=number]:focus,select.filter-select:focus{outline:none;border-color:va
 <script>
 // SysEx → Y2L for MODX M / MONTAGE M. Target layout = ESP-measured engine pool
 // (docs/ESP_ENGINE_REFERENCE.md): S = 6701 + P*5765 - 6, block = 00 + u32 BE magic + data;
-// AWM2 magic = element slots 8/16/32/64/128. Legacy cutoff quantisation: 47/134/227 rule.
+// AWM2 magic = Element Count (1–128). Legacy cutoff quantisation: 47/134/227 rule.
 
 'use strict';
 
@@ -4471,14 +4471,11 @@ const MGEN_AWM2_ELEMENT_STRIDE=313;
 const MGEN_AWM2_LAST_ELEMENT_SIZE=309;
 const MGEN_AWM2_ENGINE_HEADER=3;
 
-// AWM2 parts hold 8, 16, 32, 64 or 128 element slots (the block magic);
-// a source with n elements uses the smallest container that fits.
-const MGEN_AWM2_ELEMENT_SLOTS=[8,16,32,64,128];
 function awm2ContainerElementCount(sourceElementCount){
   const n=sourceElementCount|0;
   if(n<MGEN_AWM2_ELEMENT_MIN||n>MGEN_AWM2_ELEMENT_MAX)
     throw new Error(`Invalid AWM2 Element Count ${n}; expected 1..128`);
-  return MGEN_AWM2_ELEMENT_SLOTS.find(c=>c>=n);
+  return n;
 }
 
 function awm2EngineSizeForCount(elementCount){
@@ -4486,8 +4483,8 @@ function awm2EngineSizeForCount(elementCount){
      elementCount<MGEN_AWM2_ELEMENT_MIN||
      elementCount>MGEN_AWM2_ELEMENT_MAX)
     throw new Error(`Invalid AWM2 Element Count ${elementCount}`);
-  // Engine data = 313 bytes per element slot − 1 (EC=8 => 2503); the block in
-  // the pool adds 00 + u32 magic in front.
+  // Engine data = 313 bytes per element − 1 (EC=8 => 2503); the block in the
+  // pool adds 00 + u32 magic (= Element Count) in front.
   return MGEN_AWM2_ENGINE_HEADER +
     Math.max(0,elementCount-1)*MGEN_AWM2_ELEMENT_STRIDE +
     MGEN_AWM2_LAST_ELEMENT_SIZE;

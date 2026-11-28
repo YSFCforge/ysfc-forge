@@ -174,7 +174,7 @@ Part N starts at blob `6701 + (N-1)*5765`; the layout is **identical for AWM2, F
 | 7203 | 502 | 1 | LFO Speed | 0 … 63 | raw = v |
 | 7215 | 514 | 1 | LFO Key On Reset | Off … 1st-On | 0=Off, 1=Each-On, 2=1st-On |
 
-Other Part Common fields used by the tools (not ESP parameters): mono/poly rel +38, part portamento switch rel +39, element count rel +196, pitch bend range rel +212/+214, portamento time/mode rel +220/+222, Part After Touch rel +600.
+Other Part Common fields used by the tools (not ESP parameters): mono/poly rel +38, part portamento switch rel +39, element count rel +200, pitch bend range rel +212/+214, portamento time/mode rel +220/+222, Part After Touch rel +600.
 
 **Link markers** rel +5763/+5764: parts 1…P−1 hold `(1, engine code of the next part)`; the last part holds `(magic of part 1's engine, 0)`.
 
@@ -191,7 +191,7 @@ ESP rel 0 of block N    block start + 5
 
 | Engine | Code | Magic (u32 BE at block start + 1) | Block size |
 |---|---:|---:|---:|
-| AWM2 | 0 | element slots 8/16/32/64/128 | 4 + 313·n (8 → 2508) |
+| AWM2 | 0 | Element Count 1–128 | 4 + 313·n (8 → 2508) |
 | Drum | 1 | 73 | 4968 |
 | FM-X | 2 | 82 | 1148 |
 | AN-X | 3 | 110 | 689 |
@@ -644,30 +644,28 @@ The Part Common AEG offsets (6849–6855, raw = v + 64) and the AN-X Amplitude E
 
 ## Control Assign
 
-**Per-Part Control Assign:** 8 slots × 22 bytes stride, base address varies per Part
-**Common Control Assign:** 32 slots × 22 bytes stride, abs 2452..3155 (944 bytes)
+**Common Control Assign (CA_PERF):** 32 slots × 22 bytes, abs 2451..3154, then a 24-byte trailer
+**Part Control Assign (CA_PART):** 32 slots × 22 bytes, Part Common rel 1519..2222 (abs 8220 for Part 1), then a 24-byte trailer
 
 ### Slot structure (22 bytes)
 
-Verified from 35 test files including `Test-AWM2_Part_ControlAssign_destination1-8`, `AWM2_00_Init_CA_Source_AsgnKnob1..8`, `CA_CurveType_*`, `CA_Param1_8`.
+Verified from `Test-AWM2-Control-ControlAssign-Source_ModWheel_…`, `Test-AWM2_Part_ControlAssign_destination1-8`, `AWM2_00_Init_CA_Source_AsgnKnob1..8`, `CA_CurveType_*`, `CA_Param1_8` and the Control Assign rows written by the Sysex Converter.
 
-| Rel | Field | Encoding | Default | Notes |
-|---:|---|---|---:|---|
-| +0 | enabled | bool | 0 | 0→1 on edit |
-| +2 | dest_category | u8 | 1 | → 8 when slot activated |
-| +3 | dest_category_hi | u8 | 0 | |
-| +4 | destination_lo | u8 | 1 | Actual destination (lo byte) |
-| +5 | destination_hi | u8 | 0 | 1 for index ≥128 |
-| +8 | param2_or_curve_aux | u8 | 0 | Param2 / Steps-count / Threshold-aux |
-| +10 | param1_or_curve_pri | u8 | 5 | Param1 AND curve primary (shared) |
-| +12 | curve_secondary | u8 | 0 | Sigmoid→3, Threshold→1 |
-| +14 | polarity | enum | 0 | Uni=0, Bi=1 |
-| +16 | endmark | u8 const | 192 | 0xC0 |
-| +21 | trailer | u8 | 18 | |
+| Rel | Field | Encoding | Default |
+|---:|---|---|---:|
+| +0 | header | u8 | 18 |
+| +1 | enabled | bool | 0 |
+| +3 | source | enum | 8 (CA_PERF, AsgnKnob1) / 1 (CA_PART, ModWheel) |
+| +5 / +6 | destination lo / hi | idx = lo + hi × 256 | 1 / 0 |
+| +9 | curve type | enum (0 Default, 1 Sigmoid, 2 Threshold, 18 Harmonic, 19 Steps) | 0 |
+| +11 | param1 | u8 | 5 |
+| +13 | param2 | u8 | 0 |
+| +15 | polarity | enum | 0 (Uni = 0, Bi = 1) |
+| +17 | depth | u16le, raw = depth + 128 | 192 |
 
 ### Destination encoding (critical!)
 
-Destination consists of **two bytes**: `destination_lo` (+4) and `destination_hi` (+5). Together they form an index into the authoritative 414-entry list `CONTROLLER_DESTINATIONS` (`ysfc_enums/controllers.py`):
+Destination consists of **two bytes**: `destination_lo` (+5) and `destination_hi` (+6). Together they form an index into the authoritative 414-entry list `CONTROLLER_DESTINATIONS` (`ysfc_enums/controllers.py`):
 
 ```
 CONTROLLER_DESTINATIONS_idx = destination_lo + destination_hi * 256
@@ -698,7 +696,7 @@ For the complete list, see `ysfc_enums/controllers.py` (CONTROLLER_DESTINATIONS,
 | 118 | 1 | 374 | Motion Seq Length ("MS Length") | ★★★★★ |
 | 142 | 0 | 142 | (alt Filter Cutoff) | ★★★★★ |
 
-### Part After Touch — Part rel +600..+663 (64 bytes)
+### Part After Touch — Part Common rel 600..663 (abs 7301..7364 for Part 1)
 
 A separate 4-slot register with its own 16-byte stride. Has its own smaller destination enum.
 
@@ -710,7 +708,7 @@ A separate 4-slot register with its own 16-byte stride. Has its own smaller dest
 | +8 | param1 | u8 | 5 |
 | +10 | curve_type | enum | 0 |
 | +12 | polarity | enum | 0 (Uni=0, Bi=1) |
-| +14 | endmark | const | 192 |
+| +14 | (192 in all observed slots; corresponds to CA depth) | u8 | 192 |
 
 ---
 
@@ -749,7 +747,7 @@ Multi/GM is supported by the existing multi-part code via `SUBBLOB_POINTER_REL =
 ## NOISE bytes (filtered out during diff analysis)
 
 Always:
-`{22-24, 60-63, 66, 184-198, 232, 234, 358, 376, 396-399, 488, 654, 670, 6705-6725, 7167-7168, 7419}`
+`{22-24, 60-63, 66, 184-198, 232, 234, 396-399, 488, 670, 6705-6725, 7167-7168, 7419}`
 
 Plus CRC/save-counter bytes:
 `{710-711, 7411-7412}`

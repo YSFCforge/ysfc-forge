@@ -152,6 +152,7 @@ Part Common;;Motion Seq Amplitude;188;6889;1;linear;raw = v + 128;-127;+127;para
 Part Common;;Motion Seq Pulse Shape;190;6891;1;linear;raw = 0.5·v + 64;-100;+100;parameter map
 Part Common;;Motion Seq Smooth;192;6893;1;linear;raw = v + 128;-127;+127;parameter map
 Part Common;;Motion Seq Random;194;6895;1;linear;raw = v;0;127;parameter map
+Part Common;;Element Count;200;6901;1;linear;raw = v (AWM2 Element Count = block magic; other engines 8);1;128;ESP state
 Part Common;;Detune;216;6917;1;linear;raw = 10·v + 128;-12.8Hz;+12.7Hz;parameter map
 Part Common;;Note Shift;218;6919;1;linear;raw = v + 64;-48;+48;parameter map
 Part Common;;Legato Slope;230;6931;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map

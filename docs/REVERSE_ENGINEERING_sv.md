@@ -28,7 +28,7 @@ YSFC-binärformatet (`.Y2L`, `.Y2U`) är inte officiellt dokumenterat av Yamaha.
 5. Notera offset, encoding-typ och värdeintervall
 6. Kors-verifiera över alla engine-typer för att skilja user-fält från firmware-konstanter
 
-Denna metod har applicerats iterativt över **2010+ verifierade test filer** för att nå nuvarande engine-täckning.
+Denna metod har applicerats iterativt över **2010+ verifierade testfiler** för att nå nuvarande engine-täckning.
 
 Resultaten finns i [`ESP_ENGINE_REFERENCE_sv.md`](ESP_ENGINE_REFERENCE_sv.md).
 
@@ -155,11 +155,11 @@ Verifieringen ovan gäller de fyra synthesengines:arnas användarredigerbara par
 
 | Sektion | Täckning | Notering |
 |---|---|---|
-| Insertion FX | ✅ Verifierad | 57 verifierade FX-typer |
+| Insertion FX | ✅ Verifierad | 89 typer; 14 binärverifierade, 75 från Effect Type List-formeln |
 | Motion Sequencer (4 lanes × 884 bytes) | ✅ Verifierad | 116 fält |
 | Arp Common | ✅ Verifierad | 34 fält |
-| Common Control Assign (32 slots × 22 bytes) | ✅ Verifierad | abs 2452..3155 |
-| Part Control Assign (8 slots × 22 bytes) | ✅ Verifierad | Part rel +1520..+1695 |
+| Common Control Assign (32 slots × 22 bytes) | ✅ Verifierad | abs 2451..3154 |
+| Part Control Assign (32 slots × 22 bytes) | ✅ Verifierad | Part rel 1519..2222 (abs 8220 för Part 1) |
 | Part After Touch (4 slots × 16 bytes) | ✅ Verifierad | Part rel +600..+663 |
 | SuperKnob Assign Positions | ✅ Verifierad | 8 knobs × 6 bytes u16le vid abs 674 |
 | Assign Knob Names | ✅ Verifierad | 8 × 21 bytes ASCII vid abs 8049 |
@@ -197,7 +197,7 @@ Verifieringen ovan gäller de fyra synthesengines:arnas användarredigerbara par
 ### Multi-part / Multi/GM
 
 - Pointer-baserad sub-blob-detection: `SUBBLOB_POINTER_REL = (5763, 5764)`
-- Motor-magic: AWM2 = element-platser (8…128), ANX=110, FMX=82, Drum=73
+- Motor-magic: AWM2 = Element Count (1…128), ANX=110, FMX=82, Drum=73
 - Multi/GM-filer (16 parts: 15 AWM2 + 1 Drum på Part 10) använder samma multi-part-arkitektur
 
 ### Noterbara encoding-detaljer
