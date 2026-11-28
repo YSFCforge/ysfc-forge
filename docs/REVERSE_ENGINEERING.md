@@ -30,6 +30,8 @@ The YSFC binary format (`.Y2L`, `.Y2U`) is not officially documented by Yamaha. 
 
 This approach has been applied iteratively over **2010+ verified test files** to reach the current engine coverage.
 
+The results are in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md).
+
 ### Corpus analysis (advanced method)
 
 For engines with large test corpora, a more powerful method is applied:
@@ -82,11 +84,11 @@ All four engines have **every known user-editable parameter binary-verified** th
 
 **AWM2** — Sample-based engine with 8 elements per part. Stride 313 bytes per element. Element 1 base = audit 12469. Per-element fields include Waveform Number, AEG, PEG, EQ, Pan, Velocity Limits, and Level Scaling.
 
-**AN-X** — Analog modeling engine with 3 OSCs, 2 Filters, WaveFolder, Mod EG/LFO. 684 engine pool bytes, of which 458 are firmware constants ([INTERN]) and 171 are direct UI fields (rest are routing matrices).
+**AN-X** — Analog modeling engine with 3 OSCs, 2 Filters, WaveFolder, Mod EG/LFO. 689-byte block: pre-oscillator area, 3 oscillators (data at 12626/12751/12876), 2 filters (13005/13082) and modifier (13116); 203 ESP parameters, plus the 39 on/off flags in front of every oscillator and filter.
 
-**FM-X** — FM synthesis engine with 8 operators, stride 123 bytes per OP. OP1 base = audit 12676. Includes PEG, FEG, Filter, Algorithm, Feedback, and 2nd LFO modulation matrices.
+**FM-X** — FM synthesis engine with 8 operators, stride 123 bytes per OP. Operator 1 data = 12672 (ESP rel 207, stride 123). Includes PEG, FEG, Filter, Algorithm, Feedback, and 2nd LFO modulation matrices.
 
-**Drum** — Drum kit engine with 73 drum keys (stride 68 bytes per key). Drum uses a different filoffset convention: `filoffset = audit + 669` (vs +687 for AWM2/AN-X/FM-X). All 27 DRUM_KEY fields binary-verified.
+**Drum** — Drum kit engine with 73 drum keys (stride 68 bytes per key). Key k plays MIDI note 23 + k (key 1 = note 24); key fields are u16 LE and were measured in ESP.
 
 ### Beyond the engines
 
@@ -108,7 +110,7 @@ The verification above applies to the four synthesis engines' user-editable para
 
 | Section | Fields | Coverage | Notes |
 |---|---:|---|---|
-| Operators (8 × complete tracked field set) | 8 operators | ✅ Verified | OP1@12676, stride 123 bytes |
+| Operators (8 × 33 ESP parameters + Coarse/Fine) | 8 operators | ✅ Verified in ESP | OP1 data @12672, stride 123 bytes |
 | Pre-OP (PEG, LFO, Algo, Filter) | 23 | ✅ Verified | |
 | Part Common | 15 | ✅ Verified | Algorithm, Feedback, Filter, FM Color, Volume |
 | Per-OP 2nd LFO modulation | 16 | ✅ Verified | rel +58 (PitchMod), rel +60 (AmpMod) per OP |
@@ -128,7 +130,7 @@ The verification above applies to the four synthesis engines' user-editable para
 
 | Section | Coverage | Notes |
 |---|---|---|
-| Oscillators (3 × 26 fields) | ✅ Verified | OSC1@12631, OSC2@12756, OSC3@12881 (stride 125) |
+| Oscillators (3 × 36 ESP parameters) | ✅ Verified in ESP | OSC1@12626, OSC2@12751, OSC3@12876 (stride 125) |
 | Part Settings | ✅ Verified | Unison, OSC Reset, Voltage Drift, Ageing |
 | Pitch LFO | ✅ Verified | Wave, Speed, Phase (16-step enum), Delay, FadeIn |
 | Filter LFO | ✅ Verified | Wave, Speed, Phase, Delay, FadeIn, Depth F1/F2 |
@@ -182,26 +184,26 @@ The verification above applies to the four synthesis engines' user-editable para
 
 ### Engine pool layout
 
-- AWM2 engine pool: 3 header bytes + 8 elements × 313 byte stride (E1@12469)
-- AN-X engine pool: 3 OSC × 124 byte stride (OSC1@12631, OSC2@12755, OSC3@12880)
-- FM-X engine pool: 8 OP × 123 byte stride (OP1@12676 ... OP8@13537)
-- Drum engine pool: 73 keys × 68 byte stride (Key 1 audit @ 12469)
+- AWM2 block: 00 + u32 n + n elements × 313 bytes (E1 data @12469)
+- AN-X block (689 bytes): 3 oscillators × 125 bytes (data @12626, 12751, 12876)
+- FM-X block (1148 bytes): 8 operators × 123 bytes (data @12672 … 13533)
+- Drum block (4968 bytes): 73 keys × 68 bytes (key 1 data @12469, key k = note 23 + k)
 
 ### Address conventions
 
-- AWM2/AN-X/FM-X: `filoffset = audit + 687`
-- Drum: `filoffset = audit + 669` (different convention)
+- All offsets are blob offsets; file offset = blob offset + start of the DPFM `Data` payload (file-dependent).
+- Engine pool: S = 6701 + P·5765 − 6, ESP rel 0 = block start + 5 (`ESP_ENGINE_REFERENCE.md`).
 
 ### Multi-part / Multi/GM
 
 - Pointer-based sub-blob detection: `SUBBLOB_POINTER_REL = (5763, 5764)`
-- Engine magic bytes: AWM2=8, ANX=110, FMX=82, Drum=73
+- Engine magic values: AWM2 = element slots (8…128), ANX=110, FMX=82, Drum=73
 - Multi/GM files (16 parts: 15 AWM2 + 1 Drum on Part 10) use the same multi-part architecture
 
 ### Notable encoding details
 
-- AN-X PitchEGDepth encoding: `raw = round(UI_cent × 247/4800) + 247`, range ±4800 cents
-- AN-X Filter FEGDepth: `raw = round(UI/50) + 256`, range ±12700 cents
+- AN-X Oscillator Pitch EG Depth: ESP table, −4800 cent → 0, 0 → 247, +4800 cent → 494 (non-linear)
+- AN-X Filter Cutoff EG Depth: `raw = cent/50 + 256`, range ±9600 cents
 - FM-X Algorithm: `raw = algo − 1`
 - PEG Center Key for AWM2 elements is at rel +159
 - Common Scene block: 8 scenes × 71 bytes at abs **1710**
@@ -255,10 +257,11 @@ DPFM total                    141536 bytes
 | direct u8 | `raw = value` |
 | center=64 | `raw = value + 64` |
 | center=128 | `raw = value + 128` |
-| AN-X PulseWidth | `raw = round(pct × 256/100)` |
-| AN-X SelfSyncPitch | `raw = round(UI/25) + 256` |
-| AN-X Filter FEGDepth | `raw = round(UI/50) + 256`, range ±12700 cents |
-| AN-X PitchEGDepth | `raw = round(UI_cent × 247/4800) + 247`, range ±4800 cents |
+| AN-X Pulse Width | ESP table, 1 % → 0, 50 % → 128, 99 % → 255 |
+| AN-X Self Sync Pitch | `raw = cent/25` (0 … 4800 cent) |
+| AN-X Self Sync EG/LFO Depth | `raw = cent/25 + 256` (±4800 cent) |
+| AN-X Filter Cutoff EG/LFO Depth | `raw = cent/50 + 256`, range ±9600 cents |
+| AN-X Pitch EG / Pitch LFO Depth | ESP table, 0 cent → 247 (non-linear, ±4800 cents) |
 | AN-X Assign / SuperKnob value | u16 little-endian, default=512 |
 | SuperKnob Assign positions | u16 little-endian, Left=0/Mid=512/Right=1023 |
 | FM-X algorithm | `raw = algo − 1` |
@@ -286,8 +289,8 @@ These were confirmed as firmware constants by byte-diffing the Init Voice baseli
 
 Within drum keys (68 bytes × 73 keys = 4964 bytes), 4934 bytes (99.4%) are firmware constants. Specifically:
 
-- Per drum key: 33 zero-padded byte positions (rel +1, +2, +3, +5, +7, +9, +13, +15, +17, +19, +20, +21, +23, +24, +25, +27, +29, +31, +33, +35, +37, +39, +41, +43, +47, +49, +53, +54, +55, +57, +59, +61, +63)
-- Per drum key: rel +18 (value 90), rel +67 (value 64) — constant non-zero firmware values
+- Key fields are u16 LE: the odd offsets are high bytes and are written as 0 (except waveform, cutoff and HPF).
+- rel +2 must be 0 (a non-zero value silences the key); rel +18, +20 and +24 are fields without an ESP name; rel +54 is EQ Q (0–31); rel +64…+67 is the u32 length (64) of the next key.
 
 ---
 

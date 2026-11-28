@@ -3,19 +3,17 @@ YSFC Forge — Engine-Specific Enum Definitions
 
 Engine-specifika dropdown-värden från MODX M / ESP Plugin UI.
 
-Källa: Egna observationer av ESP Plugin-gränssnittet (skärmdumpar) samt
-binärverifierade A/B-tester. Detta är observerade UI-värden, inte hämtat
-ur Yamahas dokumentation — samma metod som projektets övriga
-reverse-engineering. Ingen Yamaha-tillgång distribueras.
+Gäller M-generationen (ESP, MODX M, MONTAGE M).
+
+Källa: ESP-gränssnittet. Element-filtertyperna följer Yamahas MODX M Data List 
+(samma lista som FM-X-filtret). Ingen Yamaha-tillgång distribueras.
 """
 
 # ──────────────────────────────────────────────────────────────────────
 # AN-X ENGINE
 # ──────────────────────────────────────────────────────────────────────
 
-# AN-X OSC Waveform — 5 alternativ ★★★★★
-# Default: Saw1
-# Källa: ESP UI screenshot
+# AN-X OSC Waveform (oscillator data rel 0) ★★★★★
 ANX_OSC_WAVEFORMS = {
     0: 'Saw1',
     1: 'Saw2',
@@ -24,11 +22,10 @@ ANX_OSC_WAVEFORMS = {
     4: 'Sine',
 }
 
-# AN-X Filter Types — 11 alternativ ★★★★★
-# Type1 default: LPF24
-# Type2 default: HPF24
-# SAMMA dropdown för båda Type1 och Type2
-# Källa: ESP UI screenshot
+# AN-X OSC Octave (oscillator data rel 2) ★★★★★
+ANX_OSC_OCTAVES = {0: "64'", 1: "32'", 2: "16'", 3: "8'", 4: "4'", 5: "2'", 6: "1'"}
+
+# AN-X Filter Types — samma lista för Filter 1 och 2 ★★★★★
 ANX_FILTER_TYPES = {
     0:  'Thru',
     1:  'LPF24',
@@ -47,10 +44,19 @@ ANX_FILTER_TYPES = {
 ANX_FILTER_TYPE1 = ANX_FILTER_TYPES
 ANX_FILTER_TYPE2 = ANX_FILTER_TYPES
 
-# AN-X LFO Wave Shape — 13 alternativ ★★★★★
-# Default: Triangle
-# Källa: ESP UI screenshot (Part LFO)
-ANX_LFO_SHAPES = {
+# AN-X Filter Cutoff Key Follow ★★★★★
+ANX_FILTER_CUTOFF_KEY_FOLLOW = {0: 'Off', 1: '1/3oct', 2: '1/2oct', 3: '2/3oct', 4: '1oct', 5: '2oct'}
+
+# AN-X engine LFOs (Pitch, Filter, Amplitude, Oscillator och Modifier LFO) ★★★★★
+ANX_ENGINE_LFO_WAVES = {0: 'Saw', 1: 'Square', 2: 'Triangle', 3: 'Sine', 4: 'Random'}
+
+# AN-X OSC Reset, Unison, Noise/Oscillator Out Select ★★★★★
+ANX_OSC_RESET = {0: 'Off', 1: 'Phase', 2: 'Tune', 3: 'Full'}
+ANX_UNISON = {0: 'Off', 1: '2', 2: '4'}
+ANX_OUT_SELECT = {0: 'Filter', 1: 'Amp'}
+
+# Part LFO (Part Common, alla motorer) — 13 vågformer ★★★★★
+PART_LFO_WAVES = {
     0:  'Triangle',
     1:  'Triangle+',
     2:  'Saw Up',
@@ -65,66 +71,50 @@ ANX_LFO_SHAPES = {
     11: 'S/H2',
     12: 'User',
 }
+ANX_LFO_SHAPES = PART_LFO_WAVES   # Part LFO för en AN-X-part
 
 
 # ──────────────────────────────────────────────────────────────────────
 # AWM2 ENGINE
 # ──────────────────────────────────────────────────────────────────────
 
-# AWM2 Filter Types — 22 entries (binärverifierat tidigare)
-AWM2_FILTER_TYPES = {
+# Filtertyp (AWM2 element rel 201 och FM-X filter) — Yamaha MODX M Data List;
+# FM-X-värdena är uppmätta i ESP. 9, 18 och 20 används inte.
+FILTER_TYPES_M = {
     0:  'LPF24D',
-    1:  'LPF18D',
-    2:  'LPF12D',
-    3:  'LPF6D',
-    4:  'LPF+HPF',
-    5:  'BPF',
-    6:  'BPFw',
-    7:  'BPF12D',
-    8:  'BEF',
-    9:  'BEF12D',
-    10: 'HPF24D',
-    11: 'HPF12D',
-    12: 'DualLPF',
-    13: 'DualHPF',
-    14: 'DualBPF',
-    15: 'DualBEF',
-    16: 'LPF12+BPF6',
-    17: 'Thru',
-    18: 'LPF24A',
-    19: 'LPF18A',
-    20: 'HPF24A',
-    21: 'HPF18A',
+    1:  'LPF24A',
+    2:  'LPF18',
+    3:  'LPF18s',
+    4:  'LPF12+HPF12',
+    5:  'LPF6+HPF12',
+    6:  'HPF24D',
+    7:  'HPF12',
+    8:  'BPF12D',
+    10: 'BPFw',
+    11: 'BPF6',
+    12: 'BEF12',
+    13: 'BEF6',
+    14: 'DualLPF',
+    15: 'DualHPF',
+    16: 'DualBPF',
+    17: 'DualBEF',
+    19: 'LPF12+BPF6',
+    21: 'Thru',
 }
+AWM2_FILTER_TYPES = FILTER_TYPES_M
 
-# AWM2 Element LFO Wave — BARA 3 alternativ ★★★★★
-# Default: Triangle
-# Källa: ESP UI screenshot
-# OBS: Element-nivåns LFO är ENKLARE än Part-nivåns!
+# AWM2 Element LFO Wave (element rel 283) ★★★★★
 AWM2_ELEMENT_LFO_WAVES = {
     0: 'Saw',
     1: 'Triangle',
     2: 'Square',
 }
 
-# AWM2 Part LFO Wave — 13 alternativ ★★★★★
-# Default: Triangle
-# SAMMA dropdown som AN-X Part LFO
-AWM2_PART_LFO_WAVES = {
-    0:  'Triangle',
-    1:  'Triangle+',
-    2:  'Saw Up',
-    3:  'Saw Down',
-    4:  'Squ1/4',
-    5:  'Squ1/3',
-    6:  'Square',
-    7:  'Squ2/3',
-    8:  'Squ3/4',
-    9:  'Trapezoid',
-    10: 'S/H1',
-    11: 'S/H2',
-    12: 'User',
-}
+# AWM2 Part LFO Wave = Part LFO (Part Common)
+AWM2_PART_LFO_WAVES = PART_LFO_WAVES
+
+# AWM2 Element EQ Type (element rel 271) ★★★★★
+AWM2_ELEMENT_EQ_TYPES = {0: '2-band', 1: 'P.EQ', 2: 'Boost6', 3: 'Boost12', 4: 'Boost18', 5: 'Thru'}
 
 # AWM2 Element switch
 AWM2_ELEMENT_SWITCH = {0: 'Off', 1: 'On'}
@@ -140,9 +130,19 @@ FMX_ALGORITHM_COUNT = 88
 # FM-X Algorithm-numrering (1-88)
 FMX_ALGORITHMS = {i: f'Algorithm {i}' for i in range(1, 89)}
 
-# FM-X OP Spectral Form — 7 alternativ ★★★★★
-# Default: Sine
-# Källa: ESP UI screenshot
+# FM-X filter (FM-X block rel 86) ★★★★★
+FMX_FILTER_TYPES = FILTER_TYPES_M
+
+# FM-X 2nd LFO Wave (FM-X block rel 44) ★★★★★
+FMX_2ND_LFO_WAVES = {0: 'Triangle', 1: 'Saw Down', 2: 'Saw Up', 3: 'Square', 4: 'Sine', 5: 'S/H'}
+
+# FM-X PEG Depth (FM-X block rel 40) ★★★★★
+FMX_PEG_DEPTH = {0: '8 oct', 1: '2 oct', 2: '1 oct', 3: '0.5 oct'}
+
+# FM-X OP Level Scaling Curve (operator rel 56/58) ★★★★★
+FMX_LEVEL_SCALING_CURVES = {0: '-Linear', 1: '-Exp', 2: '+Exp', 3: '+Linear'}
+
+# FM-X OP Spectral Form (operator rel 14) ★★★★★
 FMX_SPECTRAL_FORM = {
     0: 'Sine',
     1: 'All 1',
@@ -278,8 +278,8 @@ FX_ON_OFF = {0: 'Off', 1: 'On'}
 # Side Chain
 SIDE_CHAIN = {0: 'Off', 1: 'On'}
 
-# Hardware Ribbon Mode (abs 33)
-RIBBON_MODE = {0: 'Reset', 1: 'Hold'}
+# Ribbon Controller Mode (Performance Common 33) ★★★★★
+RIBBON_MODE = {0: 'Hold', 1: 'Reset'}
 
 # Hardware Ribbon Slider Direction (abs 57)
 SLIDER_DIRECTION = {0: 'Normal', 1: 'Reverse'}
@@ -299,17 +299,13 @@ RIBBON_ASSIGN_MODE = {0: 'Momentary', 1: 'Latch'}
 # AN-X MODIFIER (Wave Folder + Modifier Wave)
 # ──────────────────────────────────────────────────────────────────────
 
-# AN-X Wave Folder Type — 2 alternativ ★★★★★
-# Två-knappsväljare i UI (Soft/Hard)
-# Källa: ESP UI screenshot
+# AN-X Wave Folder Type (modifier) ★★★★★
 ANX_FOLDER_TYPES = {
     0: 'Soft',
     1: 'Hard',
 }
 
-# AN-X Modifier Wave — 5 alternativ ★★★★★
-# Default: Triangle
-# Källa: ESP UI screenshot
+# AN-X Modifier LFO Wave ★★★★★
 ANX_MODIFIER_WAVES = {
     0: 'Saw',
     1: 'Square',
@@ -319,23 +315,19 @@ ANX_MODIFIER_WAVES = {
 }
 
 
-# ──────────────────────────────────────────────────────────────────────
-# Backward-compat aliases (gamla namn från v1.0)
-# ──────────────────────────────────────────────────────────────────────
-
-# AWM2_LFO_WAVES — gammalt namn, peka på Element-nivå för tydlighet
-# Använd nya AWM2_ELEMENT_LFO_WAVES eller AWM2_PART_LFO_WAVES
+# Alias
 AWM2_LFO_WAVES = AWM2_ELEMENT_LFO_WAVES
 
 
 if __name__ == '__main__':
-    print("Engine-specific enums (efter skärmdump-genomgång 2026-05-10):")
+    print("Engine-specific enums:")
     print(f"  AN-X OSC Waveforms:        {len(ANX_OSC_WAVEFORMS)} ★★★★★")
     print(f"  AN-X Filter Types:         {len(ANX_FILTER_TYPES)} ★★★★★ (Type1=Type2)")
-    print(f"  AN-X LFO Shapes:           {len(ANX_LFO_SHAPES)} ★★★★★")
+    print(f"  AN-X engine LFO Waves:     {len(ANX_ENGINE_LFO_WAVES)} ★★★★★")
+    print(f"  Part LFO Waves:            {len(PART_LFO_WAVES)} ★★★★★")
     print(f"  AN-X Wave Folder Types:    {len(ANX_FOLDER_TYPES)} ★★★★★")
     print(f"  AN-X Modifier Waves:       {len(ANX_MODIFIER_WAVES)} ★★★★★")
-    print(f"  AWM2 Filter Types:         {len(AWM2_FILTER_TYPES)} (binärverifierat tidigare)")
+    print(f"  AWM2/FM-X Filter Types:    {len(FILTER_TYPES_M)} ★★★★★")
     print(f"  AWM2 Element LFO Waves:    {len(AWM2_ELEMENT_LFO_WAVES)} ★★★★★")
     print(f"  AWM2 Part LFO Waves:       {len(AWM2_PART_LFO_WAVES)} ★★★★★")
     print(f"  FM-X Algorithms:           {len(FMX_ALGORITHMS)} ★★★★★")

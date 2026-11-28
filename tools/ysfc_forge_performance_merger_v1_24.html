@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YSFC Forge Performance Merger v1.23</title>
+<title>YSFC Forge Performance Merger v1.24</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════
-   DESIGN SYSTEM — YSFC Forge Performance Merger v1.23
+   DESIGN SYSTEM — YSFC Forge Performance Merger v1.24
    Font: DM Mono + DM Sans
    Motiv: Synthlab Dark / Clean Light
 ═══════════════════════════════════════════════════ */
@@ -837,7 +837,7 @@ main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 
 <!-- ── HEADER ────────────────────────────────────── -->
 <header>
-  <div class="logo">YSFC<span class="logo-dot">.</span>FORGE Performance Merger <span class="logo-ver">v1.23</span></div>
+  <div class="logo">YSFC<span class="logo-dot">.</span>FORGE Performance Merger <span class="logo-ver">v1.24</span></div>
   <div class="header-sub" data-i18n="subtitle">Yamaha MODX M / Montage M / ESP Plugin</div>
   <div class="header-spacer"></div>
   <div class="header-controls">
@@ -1016,7 +1016,7 @@ main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title">YSFC<span class="logo-dot">.</span>FORGE Performance Merger <span style="font-size:11px;color:var(--text-muted)">v1.23</span></div>
+      <div class="modal-title">YSFC<span class="logo-dot">.</span>FORGE Performance Merger <span style="font-size:11px;color:var(--text-muted)">v1.24</span></div>
       <button class="modal-close" id="modalClose">✕</button>
     </div>
     <div class="modal-body">
@@ -1049,6 +1049,12 @@ main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 
       <div class="modal-section-label" data-i18n="changelog">Versionshistorik</div>
       <div class="changelog">
+        <div class="cl-version">
+          <div class="cl-head"><span class="cl-ver">v1.24</span><span class="cl-date">2026-11-28</span></div>
+          <ul>
+            <li>Detaljvyn läser parter och motorer ur motorpoolen (ESP-uppmätt layout): volym, pan, AEG-offset, filtertyp och cutoff per part, även för blandade motorer</li>
+          </ul>
+        </div>
         <div class="cl-version">
           <div class="cl-head"><span class="cl-ver">v1.23</span><span class="cl-date">2026-08-22</span></div>
           <ul>
@@ -2028,9 +2034,12 @@ function buildStandardYSFC(raw, rawDV, selectedPerfs, dpfmData, dpfmOffsets, dsy
 const MODX_CATS = ['Piano','Keyboard','Organ','Guitar','Bass','Strings','Vocal/Choir',
   'Brass','Reed/Pipe','Synth Lead','Synth Pad','Synth Comp','Chordal Pad',
   'Chromatic Perc','Sound FX','Drums/Perc','Combo/Ensemble','Arp/Seq/Loop'];
-const FILTER_TYPES = ['LPF24D','LPF18D','LPF12D','LPF6D','LPF+HPF','HPF24D','HPF18D',
-  'HPF12D','HPF6D','BPF12D×2','BPF6D×2','BPF12A','LPF24A','LPF18A','LPF12A',
-  'HPF24A','HPF12A','BPF12A×2','BPF6A×2','LPF24A+HPF','BPFmono','Thru'];
+// AWM2 element / FM-X filter types (MODX M Data List; FM-X measured in ESP)
+const FILTER_TYPES = {0:'LPF24D',1:'LPF24A',2:'LPF18',3:'LPF18s',4:'LPF12+HPF12',5:'LPF6+HPF12',
+  6:'HPF24D',7:'HPF12',8:'BPF12D',10:'BPFw',11:'BPF6',12:'BEF12',13:'BEF6',14:'DualLPF',
+  15:'DualHPF',16:'DualBPF',17:'DualBEF',19:'LPF12+BPF6',21:'Thru'};
+// AN-X filter types (measured in ESP)
+const ANX_FILTER_TYPES = ['Thru','LPF24','LPF18','LPF12','LPF6','HPF24','HPF18','HPF12','HPF6','BPF12','BPF6'];
 const FX_TYPES = {0:'Thru',256:'Cross Delay',432:'Symphonic',528:'Classic Flanger',
   784:'Tremolo',928:'Comp Distortion',1040:'Classic Comp',1280:'VCM Auto Wah',
   1424:'Noisy',1616:'Slice',1672:'Presence',1704:'Wave Folder'};
@@ -2420,66 +2429,71 @@ function dragEnd() {
 // Detail modal — reads parameters using Serializer v5.10 knowledge
 // ═══════════════════════════════════════════════════════
 function readPerfDetail(perf) {
+  // Blob offsets per docs/ESP_ENGINE_REFERENCE.md: Part Common N at
+  // 6701 + (N-1)*5765; engine pool S = 6701 + P*5765 - 6, each block
+  // 00 + u32 BE magic + data, ESP rel 0 = block start + 5.
   const b = perf.rawBytes;
   const plen = perf.plen;
-  const PBS = 6708;
-
   const u8  = off => (off>=0&&off<plen) ? b[off] : 0;
   const u16 = off => (off+2<=plen) ? (b[off]|(b[off+1]<<8)) : 0;
   const c64 = v => v - 64;
 
-  const sceneCount = u8(6695) || 1;  // Steg 66: abs=6695, u8 direct
-  const n_parts = sceneCount;  // same byte used as part count heuristic
-  const pds = plen - PBS;
-  const part_sz = Math.floor(pds / Math.max(n_parts,1));
-  const eq = pds / Math.max(n_parts,1);
+  const n_parts = Math.max(1, Math.min(16, u8(6695) || 1));
+  const sceneCount = n_parts;
+  const blocks = [];
+  let pos = 6701 + n_parts * 5765 - 6;
+  for (let p = 0; p < n_parts && pos + 5 <= plen; p++) {
+    const m = ((u8(pos+1) << 24) | (u8(pos+2) << 16) | (u8(pos+3) << 8) | u8(pos+4)) >>> 0;
+    let eng, size;
+    if (m === 73) { eng = 'Drum'; size = 4968; }
+    else if (m === 82) { eng = 'FMX'; size = 1148; }
+    else if (m === 110) { eng = 'ANX'; size = 689; }
+    else if ([8,16,32,64,128].includes(m)) { eng = 'AWM2'; size = 4 + 313 * m; }
+    else break;
+    blocks.push({ eng, start: pos, rel0: pos + 5 });
+    pos += size;
+  }
+  const engKey = blocks[0] ? (blocks[0].eng === 'Drum' ? 'AWM2' : blocks[0].eng) : 'AWM2';
 
-  let engKey = 'AWM2';
-  if (eq>=6430&&eq<=6465) engKey='ANX';
-  else if (eq>=6890&&eq<=6930) engKey='FMX';
+  const perfVol = u8(68);
+  const perfPan = c64(u8(70));
 
-  const shift = (engKey==='FMX'||engKey==='ANX') ? -12 : 0;
-
-  const perfVol = u8(80);
-  const perfPan = c64(u8(82));
-
-  let algo=null, feedback=null;
-  if (engKey==='FMX') { algo=u8(12525)+1; feedback=u8(12527); }
-
-  // AN-X OSC1 wave (Steg 60: PART+5918)
-  const ANX_WAVES = ['Saw','Tri','Square','—','Noise'];
-  let anxOscWave = null;
-  if (engKey==='ANX') anxOscWave = ANX_WAVES[u8(PBS+5918)] || '—';
+  let algo = null, feedback = null, anxOscWave = null;
+  const ANX_WAVES = ['Saw1','Saw2','Square','Triangle','Sine'];
+  if (blocks[0] && blocks[0].eng === 'FMX') { algo = u8(blocks[0].rel0 + 60) + 1; feedback = u8(blocks[0].rel0 + 62); }
+  if (blocks[0] && blocks[0].eng === 'ANX') anxOscWave = ANX_WAVES[u8(blocks[0].rel0 + 161)] || '—';
 
   const parts = [];
-  for (let pi=0; pi<Math.min(n_parts,8); pi++) {
-    const ps = pi * part_sz;
-    const vol  = u8(6843+shift+ps);
-    const pan  = c64(u8(6845+shift+ps));
-    // AEG (Steg 66-67): PART+141-147, center=64
-    const aegA = c64(u8(PBS+ps+141-PBS));
-    const aegD = c64(u8(PBS+ps+143-PBS));
-    const aegS = c64(u8(PBS+ps+145-PBS));
-    const aegR = c64(u8(PBS+ps+147-PBS));
+  for (let pi = 0; pi < Math.min(n_parts, 8); pi++) {
+    const pc = 6701 + pi * 5765;
+    const vol  = u8(pc + 130);
+    const pan  = c64(u8(pc + 132));
+    const aegA = c64(u8(pc + 148));
+    const aegD = c64(u8(pc + 150));
+    const aegS = c64(u8(pc + 152));
+    const aegR = c64(u8(pc + 154));
 
-    // Simpler: read from known absolute offsets for part 0, shift for others
-    let ftRaw, cutoffHz;
-    if (engKey==='FMX') {
-      ftRaw   = u8(12551+ps);
-      cutoffHz = u16(12553+ps);
-    } else if (engKey==='ANX') {
-      ftRaw    = u8(PBS+ps+6297);
-      cutoffHz = u16(PBS+ps+6299);
-    } else {
-      ftRaw    = u8(PBS+ps+4);
-      cutoffHz = u16(PBS+ps+5857);
+    const blk = blocks[pi];
+    let filterName = '—', cutoffHz = '—';
+    if (blk && blk.eng === 'FMX') {
+      const ft = u8(blk.rel0 + 86);
+      filterName = FILTER_TYPES[ft] || `?${ft}`;
+      cutoffHz = u16(blk.rel0 + 88);
+    } else if (blk && blk.eng === 'ANX') {
+      const ft = u8(blk.rel0 + 540);
+      filterName = ANX_FILTER_TYPES[ft] || `?${ft}`;
+      cutoffHz = u16(blk.rel0 + 542);
+    } else if (blk && blk.eng === 'AWM2') {
+      const e1 = blk.start + 9;                      // element 1 data
+      const ft = u8(e1 + 201);
+      filterName = FILTER_TYPES[ft] || `?${ft}`;
+      cutoffHz = u16(e1 + 203);
+    } else if (blk && blk.eng === 'Drum') {
+      filterName = 'Drum';
     }
-    const filterName = (ftRaw<FILTER_TYPES.length) ? FILTER_TYPES[ftRaw] : `?${ftRaw}`;
 
-    // Insert FX A (PART_rel 275/276)
-    const fxLo  = u8(PBS+ps+275);
-    const fxHi  = u8(PBS+ps+276);
-    const fxIdx = fxLo + fxHi*128;
+    // Insertion A type (Part Common rel 282/283)
+    const fxIdx = u8(pc + 282) + u8(pc + 283) * 128;
     const fxName = FX_TYPES[fxIdx] || (fxIdx===0?'Thru':`FX#${fxIdx}`);
 
     parts.push({ vol, pan, aegA, aegD, aegS, aegR, filterName, cutoffHz, fxName });
@@ -2519,7 +2533,7 @@ function showDetail(fi, pi) {
         <div class="detail-row"><span class="detail-label">${t('detail_vol')}</span><span class="detail-value">${p.vol}</span></div>
         <div class="detail-row"><span class="detail-label">${t('detail_pan')}</span><span class="detail-value">${p.pan>=0?'+':''}${p.pan}</span></div>
         <div class="detail-row"><span class="detail-label">${t('detail_filter')}</span><span class="detail-value">${p.filterName}</span></div>
-        <div class="detail-row"><span class="detail-label">${t('detail_cutoff')}</span><span class="detail-value">${p.cutoffHz} Hz</span></div>
+        <div class="detail-row"><span class="detail-label">${t('detail_cutoff')}</span><span class="detail-value">${p.cutoffHz}</span></div>
         <div class="detail-row"><span class="detail-label">${t('detail_insfx')}</span><span class="detail-value">${p.fxName}</span></div>
       </div>
       <div class="detail-aeg">

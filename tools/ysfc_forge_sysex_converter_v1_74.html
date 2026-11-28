@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>YSFC Forge SysEx Converter v1.73</title>
+<title>YSFC Forge SysEx Converter v1.74</title>
 <style>
 :root{
   --bg:#0f1117;--bg2:#161b24;--bg3:#1e2535;--border:#2a3347;--border-hi:#3d5080;
@@ -132,7 +132,7 @@ input[type=number]:focus,select.filter-select:focus{outline:none;border-color:va
 </head>
 <body>
 <header>
-  <div class="brand">YSFC Forge SysEx Converter <span class="sep">│</span> <span class="ver">v1.73</span>
+  <div class="brand">YSFC Forge SysEx Converter <span class="sep">│</span> <span class="ver">v1.74</span>
     <span class="sep">│</span> Soundmondo SysEx → Y2L
   </div>
   <div class="spacer"></div>
@@ -339,7 +339,9 @@ input[type=number]:focus,select.filter-select:focus{outline:none;border-color:va
 <div class="footer">YSFC Forge · standalone browser tool · local processing only</div>
 
 <script>
-// v1.73 baseline: Kalin PR #13 + #14 applied in order; cutoff quantisation updated to reconstructed 47/134/227 rule.
+// SysEx → Y2L for MODX M / MONTAGE M. Target layout = ESP-measured engine pool
+// (docs/ESP_ENGINE_REFERENCE.md): S = 6701 + P*5765 - 6, block = 00 + u32 BE magic + data;
+// AWM2 magic = element slots 8/16/32/64/128. Legacy cutoff quantisation: 47/134/227 rule.
 
 'use strict';
 
@@ -1083,7 +1085,9 @@ function engineBodyStarts(norm,blob){
     const p=(norm.parts||[]).find(x=>x.number===slot)||{},eng=p.engine||'AWM2';
     if(slot>1)pos+=5;
     out[slot]={body:pos,engine:eng};
-    pos+=ENGINE_BODY_SIZE[eng]||2503;
+    pos+=eng==='AWM2'
+      ?awm2EngineSizeForCount(awm2ContainerElementCount(Number.isInteger(p.elementCount)?p.elementCount:8))
+      :(ENGINE_BODY_SIZE[eng]||2503);
   }
   return out;
 }
@@ -3175,7 +3179,7 @@ function planEngineTopology(parts){
   const sizeFor=p=>{
     if(p.engine==='AWM2'){
       const ec=Number.isInteger(p.elementCount)?p.elementCount:8;
-      return awm2EngineSizeForCount(ec);
+      return awm2EngineSizeForCount(awm2ContainerElementCount(ec));
     }
     return ENGINE_BODY_SIZE[p.engine];
   };
@@ -3992,7 +3996,7 @@ function assembleGenericEngineTopology(common,parts){
     if(!(x.engine instanceof Uint8Array))
       throw new Error(`Part ${i+1} engine body missing`);
     const expected=x.engineType==='AWM2'
-      ?awm2EngineSizeForCount(x.elementCount||8)
+      ?awm2EngineSizeForCount(awm2ContainerElementCount(x.elementCount||8))
       :VERIFIED_GENERIC_TOPOLOGY.ENGINE_BODY_SIZE[x.engineType];
     if(x.engine.length!==expected)
       throw new Error(`Part ${i+1} ${x.engineType} engine ${x.engine.length} != ${expected}`);
@@ -4467,11 +4471,14 @@ const MGEN_AWM2_ELEMENT_STRIDE=313;
 const MGEN_AWM2_LAST_ELEMENT_SIZE=309;
 const MGEN_AWM2_ENGINE_HEADER=3;
 
+// AWM2 parts hold 8, 16, 32, 64 or 128 element slots (the block magic);
+// a source with n elements uses the smallest container that fits.
+const MGEN_AWM2_ELEMENT_SLOTS=[8,16,32,64,128];
 function awm2ContainerElementCount(sourceElementCount){
   const n=sourceElementCount|0;
   if(n<MGEN_AWM2_ELEMENT_MIN||n>MGEN_AWM2_ELEMENT_MAX)
     throw new Error(`Invalid AWM2 Element Count ${n}; expected 1..128`);
-  return n;
+  return MGEN_AWM2_ELEMENT_SLOTS.find(c=>c>=n);
 }
 
 function awm2EngineSizeForCount(elementCount){
@@ -4479,9 +4486,8 @@ function awm2EngineSizeForCount(elementCount){
      elementCount<MGEN_AWM2_ELEMENT_MIN||
      elementCount>MGEN_AWM2_ELEMENT_MAX)
     throw new Error(`Invalid AWM2 Element Count ${elementCount}`);
-  // Native body = 3-byte engine header +
-  // 313 bytes for each element except the final element, which is 309 bytes.
-  // Thus EC=8 => 2503 bytes, preserving the already ESP-verified baseline.
+  // Engine data = 313 bytes per element slot − 1 (EC=8 => 2503); the block in
+  // the pool adds 00 + u32 magic in front.
   return MGEN_AWM2_ENGINE_HEADER +
     Math.max(0,elementCount-1)*MGEN_AWM2_ELEMENT_STRIDE +
     MGEN_AWM2_LAST_ELEMENT_SIZE;

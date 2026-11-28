@@ -3,25 +3,24 @@
 Patch editor and reverse engineering project for the Yamaha MODX M / Montage M binary format (Y2L/Y2U).
 
 **Hardware:** MODX M8 firmware 3.0, ESP Plugin v3.0<br>
-**Source:** Binary-verified single-edit test files compared against Init Voice baselines (AWM2, AN-X, FM-X, Drum)<br>
+**Source:** ESP binary-verified single-edit test files against Init Voice baselines (AWM2, AN-X, FM-X, Drum)<br>
 **Data attribution:** Reference tables are derived from Yamaha's publicly published MODX M Data List (© Yamaha Corporation) for interoperability; the document itself is not redistributed. See the main [README](../README.md#data-attribution).
 
 ---
 
 ## Status
 
-| Engine | Mapped fields | UI coverage |
-|---|---:|---:|
-| AWM2 (per element × 8..128) | 128 fields + 8 [INTERN] | ✅ **Verified** |
-| AN-X (engine total) | 171 fields + 458 [INTERN] | ✅ **Verified** |
-| FM-X (Pre-OP + 8 × OP) | 141 fields + 863 [INTERN] | ✅ **Verified** |
-| Drum (per key × 73) | 27 key fields + 27 Part Common | ✅ **Verified** |
-| Part Common | 88 fields (AWM2/FM-X/AN-X) + 6 (Drum) | ✅ Core verified |
+| Area | Fields verified in ESP | Notes |
+|---|---:|---|
+| Performance Common | 112 | encodings of 80 fields rest on two points |
+| Part Common (all engines) | 226 | identical for AWM2, FM-X, AN-X and Drum |
+| AN-X engine | 203 | pre-OSC, 3 oscillators, 2 filters, modifier |
+| FM-X engine | 332 | pre-OP, filter/FEG, 8 operators |
+| AWM2 element (× 8…128) | 123 | 39 flags per element; status A/R/S per field |
+| Drum key (× 73) | 28 | key k = MIDI note 23 + k |
+| Engine pool | structure | block sizes, magic values, link markers, blob end |
 
-**Total field positions in serializer:** ~2057
-**Test corpus:** 2010+ binary-verified files
-
-All four engines are binary-verified across all known user-editable parameters. Multi/GM 16-part files are supported via the multi-part architecture (Performance Common + 16 × Part Common stride 5765 + Engine Pool with 15 AWM2 + 1 Drum on Part 10).
+See full tables in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md). Multi/GM 16-part files use the same multi-part architecture (Performance Common + 16 × Part Common stride 5765 + engine pool with 15 AWM2 + 1 Drum on Part 10).
 
 ---
 
@@ -112,7 +111,6 @@ resolution. Per-performance W/S/Arp UI chips are gated by the same scanners.
 
 Name string format: `"{slot_index}:{short_name}:{display_name}\0"`. The **third field** is the actual display name shown in MODX/ESP Plugin (matches `blob[4:]`). The second field is a short/category label. Example: `"0:Italian XL:Italian Grand XL\0"`.
 
-Note: earlier documentation described this as `"IDX:LongName_padded:ShortName\0"` — that had the field order reversed and was incorrect.
 
 **Format note:** Native long-layout DPFM uses `blob[6700]` as the common engine byte. MONTAGE M short-layout DPFM uses the corresponding common engine byte at `blob[6688]` before conversion. Legacy X7L/X8L DPFM is parsed as classic DataBlock-framed performance data and then rebuilt as modern Y2L. When reading unknown files, prefer EPFM engine-bit metadata when available and validate it against the detected DPFM layout.
 
@@ -128,685 +126,519 @@ YAMAHA-YSFC header
 └── DFVT  Favorite data
 ```
 
-**Container abs → payload-rel conversion:** `payload = file_abs − 691` (for Part Common region; some baselines deviate depending on chunk layout).
+**File offset → blob offset:** `blob = file_offset − start of the DPFM Data payload` (691 in a file with one performance).
 
 ---
 
-## Part Common (payload rel +0..+469, abs 6701..7170)
+## Part Common (5765 bytes per part, all engines)
 
-### Identifiers & metadata
-- `+0..+21` partName (ASCII × 22)
-- `+31` monoPoly (u8 bool, default 1=Poly)
-- `+32` portamento_sw
+Part N starts at blob `6701 + (N-1)*5765`; the layout is **identical for AWM2, FM-X, AN-X and Drum** (measured in ESP for all four engines). Selected fields below; the complete table (226 parameters with encodings) is in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md) §5.
 
-### Volume/Pan/Routing
-- `+142` volume (u8 direct, default 100)
-- `+105` ex_elem_sw / arpRandomSfx (shared byte; UI exposes these as separate controls)
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 6732 | 31 | 1 | Keyboard Control Switch | OFF … ON | 0=OFF, 1=ON |
+| 6733 | 32 | 1 | Mute Switch | OFF … ON | 0=OFF, 1=ON |
+| 6734 | 33 | 1 | Insertion FX A Switch | OFF … ON | 0=OFF, 1=ON |
+| 6735 | 34 | 1 | Insertion FX B Switch | OFF … ON | 0=OFF, 1=ON |
+| 6736 | 35 | 1 | Element Pan Switch | OFF … ON | 0=OFF, 1=ON |
+| 6737 | 36 | 1 | Motion Seq Part Switch | OFF … ON | 0=OFF, 1=ON |
+| 6738 | 37 | 1 | Key Assign Mode | Single … Multi | 0=Single, 1=Multi |
+| 6770 | 69 | 1 | LFO Tempo Sync | OFF … ON | 0=OFF, 1=ON |
+| 6771 | 70 | 1 | LFO Loop Switch | Loop on … Loop off | 0=Loop on, 1=Loop off |
+| 6831 | 130 | 1 | Volume | 0 … 127 | raw = v |
+| 6833 | 132 | 1 | Pan | L63 … R63 | raw = v +64 |
+| 6835 | 134 | 1 | Reverb Send | 0 … 127 | raw = v |
+| 6837 | 136 | 1 | Variation Send | 0 … 127 | raw = v |
+| 6839 | 138 | 1 | Dry Level | 0 … 127 | raw = v |
+| 6841 | 140 | 1 | Envelope Follower Gain | -24.0dB … 24.0dB | raw = 2·v +64 |
+| 6843 | 142 | 1 | Envelope Follower Attack | 1ms … 40ms | table |
+| 6845 | 144 | 1 | Envelope Follower Release | 10ms … 680ms | table |
+| 6849 | 148 | 1 | AEG Attack Time | -64 … +63 | raw = v +64 |
+| 6851 | 150 | 1 | AEG Decay Time | -64 … +63 | raw = v +64 |
+| 6853 | 152 | 1 | AEG Sustain Level | -64 … +63 | raw = v +64 |
+| 6855 | 154 | 1 | AEG Release Time | -64 … +63 | raw = v +64 |
+| 6857 | 156 | 1 | FEG Attack Time | -64 … +63 | raw = v +64 |
+| 6859 | 158 | 1 | FEG Decay Time | -64 … +63 | raw = v +64 |
+| 6861 | 160 | 1 | FEG Sustain Level | -64 … +63 | raw = v +64 |
+| 6863 | 162 | 1 | FEG Release Time | -64 … +63 | raw = v +64 |
+| 6865 | 164 | 1 | FEG Depth | -64 … +63 | raw = v +64 |
+| 6867 | 166 | 1 | Filter Cutoff Frequency | -64 … +63 | raw = v +64 |
+| 6869 | 168 | 1 | Filter Resonance/Width | -64 … +63 | raw = v +64 |
+| 6917 | 216 | 1 | Detune | -12.8Hz … +12.7Hz | raw = 10·v +128 |
+| 6919 | 218 | 1 | Note Shift | -48 … +48 | raw = v +64 |
+| 6931 | 230 | 1 | Legato Slope | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 6953 | 252 | 1 | 2-band EQ 1 Type | Thru … Peak/Dip | 0=Thru, 1=LPF, 2=HPF, 3=Low Shelf, 4=Hi Shelf, 5=Peak/Dip |
+| 6971 | 270 | 1 | Insertion-A Side Chain Part | Part 1 … Off | enum 0=Part 1 … 127=Off |
+| 7199 | 498 | 1 | LFO Phase | 0° … 270° | 0=0°, 1=90°, 2=120°, 3=180°, 4=240°, 5=270° |
+| 7201 | 500 | 1 | LFO Wave | Triangle … User | enum 0=Triangle … 12=User |
+| 7203 | 502 | 1 | LFO Speed | 0 … 63 | raw = v |
+| 7215 | 514 | 1 | LFO Key On Reset | Off … 1st-On | 0=Off, 1=Each-On, 2=1st-On |
 
-### Shared Part-level AEG Offset (rel +144..+150)
-Shared block — AWM2, FM-X and AN-X write here via the UI's "Part Settings > AEG Offset". **The Drum engine does NOT use this block** — for Drum, rel +144/+146 are filter fields (see Drum section).
+Other Part Common fields used by the tools (not ESP parameters): mono/poly rel +38, part portamento switch rel +39, element count rel +196, pitch bend range rel +212/+214, portamento time/mode rel +220/+222, Part After Touch rel +600.
 
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +144 | aeg_offset_attack | c64 | 64 |
-| +146 | aeg_offset_decay | c64 | 64 |
-| +148 | aeg_offset_sustain | c64 | 64 |
-| +150 | aeg_offset_release | c64 | 64 |
-
-### AWM2-specific FEG Offset (rel +152..+158)
-AWM2 only — FM-X and AN-X have FEG structures in the engine pool instead.
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +152 | feg_offset_attack | c64 | 64 |
-| +154 | feg_offset_decay | c64 | 64 |
-| +156 | feg_offset_sustain | c64 | 64 |
-| +158 | feg_offset_release | c64 | 64 |
-
-### Element Count (rel +196)
-u8 enum: 8, 16, 32, 64, 128. Default 8. Mirrored in Engine header byte 0 — the same value is stored in two places. File size grows linearly: extra bytes = (EC − 8) × 313.
-
-### Other Part Common fields
-- `+126` velocity_depth (AN-X), shared with Drum velDepth
-- `+128` velocity_offset
-- `+202` pitch_control_group
-- `+212` pb_range_upper, `+214` pb_range_lower
-- `+216` detune (u16le center)
-- `+218` note_shift (c64)
-- `+220` portamento_time
-- `+222` portamento_mode (bool)
-- `+224` portamento_time_mode (enum Rate1/Time1/Rate2/Time2)
-- `+226` legato_slope (u8 0..7)
-
-### Filter offsets (rel +164..+168, AN-X UI naming)
-- `+164` filter_offset_fegdepth
-- `+166` filter_offset_cutoff
-- `+168` filter_offset_resonance
+**Link markers** rel +5763/+5764: parts 1…P−1 hold `(1, engine code of the next part)`; the last part holds `(magic of part 1's engine, 0)`.
 
 ---
 
-## Engine Header (5 bytes, abs 12464..12468)
+## Engine pool
 
-| Abs | Field | Default |
-|---:|---|---:|
-| 12464 | element_count | 8 (AWM2) |
-| 12465 | unknown_b1 | 0 |
-| 12466 | engine_type | 0=AWM2, 1=Drum, 2=FM-X, 3=AN-X |
-| 12467 | unknown_b3 | 0 |
-| 12468 | unknown_marker | 43 (AWM2) |
+```
+6695                    P = number of parts (1–16)
+S = 6701 + P*5765 - 6   first engine block
+block N                 S + Σ size(block 1 … N-1)
+ESP rel 0 of block N    block start + 5
+```
+
+| Engine | Code | Magic (u32 BE at block start + 1) | Block size |
+|---|---:|---:|---:|
+| AWM2 | 0 | element slots 8/16/32/64/128 | 4 + 313·n (8 → 2508) |
+| Drum | 1 | 73 | 4968 |
+| FM-X | 2 | 82 | 1148 |
+| AN-X | 3 | 110 | 689 |
+
+A Y2L blob ends with one `00` after the last block (13150 bytes for one AN-X part). An ESP state adds padding to a 4-byte boundary and `00 00 00 00 01 00 00 00`. Every block is a chain of u32-length-prefixed sub-blocks; every oscillator, filter, operator and element starts with 39 on/off flags (default 1). Never change a length field; write the high byte of 2-byte element/key fields as 0 except waveform, cutoff and HPF. Details: [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md) §2–3, §10.
+
+Abs values below are for part 1 of a one-part performance (ESP rel 0 = 12465). For other parts use `esp_layout.field_offset()` in `serializer/esp_layout.py`.
 
 ---
 
-## AWM2 Engine (per-element, stride 313 bytes)
+## AWM2 Engine
 
-**Engine pool start:** payload 12469
-**Element N base:** 12469 + (N−1) × 313
-**Support:** 8..128 elements per Part
+Element n data = block start + 9 + (n−1)·313 (element 1 = **12469**). Sub-block 1 (rel 0–42) holds u8 switches and the 39 flags; sub-blocks 2–5 hold u16 LE fields. Status: **A** = audible effect confirmed in ESP, **R** = range confirmed, **S** = offset known without audible confirmation.
 
-### Addressing conventions (CRITICAL for byte analysis)
+| Rel | B | Field | Encoding / range | Status |
+|---:|---|---|---|---|
+| 0 | 1 | Element Switch | 0/1 | A |
+| 1 | 1 | Key On Delay Tempo Sync | 0/1 | A |
+| 2 | 1 | Half Damper Switch | 0/1 | S |
+| 6 | 1 | Extended LFO Switch | 0/1 | S |
+| 49 | 2 | Element Group | 0–7 | R |
+| 51 | 2 | Waveform Number | u16, high byte 0–29 | A |
+| 59 | 2 | Pan | raw = v + 64 | A |
+| 61 | 2 | Random Pan | 0–127 | S |
+| 63 | 2 | Alternate Pan | raw = v + 64 | A |
+| 65 | 2 | Scaling Pan | raw = v + 64 | A |
+| 67 | 2 | XA Control | 0–7 | A |
+| 69 | 2 | Note Limit Low | note 0–127 | A |
+| 71 | 2 | Note Limit High | note 0–127 | A |
+| 73 | 2 | Velocity Limit Low | 1–127 | A |
+| 75 | 2 | Velocity Limit High | 1–127 | A |
+| 77 | 2 | Velocity Cross Fade | 0–127 | S |
+| 79 | 2 | Key On Delay Time Length | 0–127 | A |
+| 81 | 2 | Element Connect | 0 Thru, 1 InsA, 2 InsB | R |
+| 85 | 2 | Key On Delay Note Length | 5–21 | R |
+| 91 | 2 | Element Level | 0–127 | A |
+| 93 | 2 | Level Velocity Sensitivity | raw = v + 64 | A |
+| 95 | 2 | AEG Offset |  | S |
+| 97 | 2 | Level Velocity Curve | 0–4 | R |
+| 99 | 2 | AEG Attack Time | 0–127 | A |
+| 101 | 2 | AEG Decay 1 Time | 0–127 | A |
+| 103 | 2 | AEG Decay 2 Time | 0–127 | A |
+| 105 | 2 | AEG Half Damper Time | 0–127 | S |
+| 107 | 2 | AEG Release Time | 0–127 | A |
+| 109 | 2 | AEG Initial Level | 0–127 | A |
+| 111 | 2 | AEG Attack Level | 0–127 | A |
+| 113 | 2 | AEG Decay 1 Level | 0–127 | A |
+| 115 | 2 | AEG Decay 2 Level | 0–127 | A |
+| 117 | 2 | AEG Time Velocity Segment | 0–4 | R |
+| 119 | 2 | AEG Time Velocity Sensitivity | raw = v + 64 | A |
+| 121 | 2 | AEG Time Key Follow | raw = v + 64 | A |
+| 123 | 2 | Amp Scaling Center Key | note | S |
+| 125 | 2 | Amp Scaling Break Point 1 | note | S |
+| 127 | 2 | Amp Scaling Break Point 2 | note | A |
+| 129 | 2 | Amp Scaling Break Point 3 | note | S |
+| 131 | 2 | Amp Scaling Break Point 4 | note | S |
+| 133 | 2 | Amp Scaling Offset 1 | raw = v + 128 | S |
+| 135 | 2 | Amp Scaling Offset 2 | raw = v + 128 | S |
+| 137 | 2 | Amp Scaling Offset 3 | raw = v + 128 | A |
+| 139 | 2 | Amp Scaling Offset 4 | raw = v + 128 | A |
+| 141 | 2 | Level Key Follow | raw = v + 64 | A |
+| 143 | 2 | AEG Release Adjustment | raw = v + 64 | S |
+| 149 | 2 | Coarse Tune | raw = v + 64, 16–112 (±48) | A |
+| 151 | 2 | Fine Tune | raw = v + 64 | A |
+| 153 | 2 | Pitch Velocity Sensitivity | raw = v + 64 | A |
+| 155 | 2 | Random Pitch Depth | 0–127 | A |
+| 157 | 2 | Pitch Key Follow | raw 64 = 0 % | A |
+| 159 | 2 | Pitch Key Follow Center Key | note | S |
+| 161 | 2 | Fine Scaling Sensitivity | raw = v + 64 | S |
+| 163 | 2 | PEG Hold Time | 0–127 | A |
+| 165 | 2 | PEG Attack Time | 0–127 | A |
+| 167 | 2 | PEG Decay 1 Time | 0–127 | A |
+| 169 | 2 | PEG Decay 2 Time | 0–127 | A |
+| 171 | 2 | PEG Release Time | 0–127 | S |
+| 173 | 2 | PEG Hold Level | raw = v + 128 | S |
+| 175 | 2 | PEG Attack Level | raw = v + 128 | A |
+| 177 | 2 | PEG Decay 1 Level | raw = v + 128 | A |
+| 179 | 2 | PEG Decay 2 Level | raw = v + 128 | A |
+| 181 | 2 | PEG Release Level | raw = v + 128 | S |
+| 183 | 2 | PEG Depth | raw = v + 64 | A |
+| 185 | 2 | PEG Time Velocity Segment | 0–4 | R |
+| 187 | 2 | PEG Time Velocity Sensitivity | raw = v + 64 | A |
+| 189 | 2 | PEG Depth Velocity Sensitivity | raw = v + 64 | A |
+| 191 | 2 | PEG Depth Velocity Curve | 0–4 | A |
+| 193 | 2 | PEG Time Key Follow | raw = v + 64 | A |
+| 195 | 2 | (unnamed field) | ESP saves ≥ 124 | S |
+| 201 | 2 | Filter Type | enum as FM-X Filter Type (0 LPF24D … 21 Thru) | A |
+| 203 | 2 | Filter Cutoff | u16 0–1023 (high byte 0–3) | A |
+| 205 | 2 | Filter Cutoff Velocity Sensitivity | raw = v + 64 | A |
+| 207 | 2 | Filter Resonance | 0–127 | A |
+| 209 | 2 | Filter Resonance Velocity Sensitivity | raw = v + 64 | A |
+| 211 | 2 | HPF Cutoff | u16 0–1023 (high byte 0–3) | A |
+| 213 | 2 | Filter Distance | raw = v + 128 | S |
+| 215 | 2 | Filter Gain | u16, 0.375 dB/step, 230 ≈ 0 dB | A |
+| 217 | 2 | FEG Hold Time | 0–127 | A |
+| 219 | 2 | FEG Attack Time | 0–127 | A |
+| 221 | 2 | FEG Decay 1 Time | 0–127 | S |
+| 223 | 2 | FEG Decay 2 Time | 0–127 | A |
+| 225 | 2 | FEG Release Time | 0–127 | S |
+| 227 | 2 | FEG Hold Level | raw = v + 128 | S |
+| 229 | 2 | FEG Attack Level | raw = v + 128 | A |
+| 231 | 2 | FEG Decay 1 Level | raw = v + 128 | A |
+| 233 | 2 | FEG Decay 2 Level | raw = v + 128 | A |
+| 235 | 2 | FEG Release Level | raw = v + 128 | S |
+| 237 | 2 | FEG Depth | raw = v + 64 | A |
+| 239 | 2 | FEG Time Velocity Segment | 0–4 | R |
+| 241 | 2 | FEG Time Velocity Sensitivity | raw = v + 64 | A |
+| 243 | 2 | FEG Depth Velocity Sensitivity | raw = v + 64 | A |
+| 245 | 2 | FEG Depth Velocity Curve | 0–4 | R |
+| 247 | 2 | FEG Time Key Follow | raw = v + 64 | A |
+| 249 | 2 | Filter Scaling Center Key | note | S |
+| 251 | 2 | Filter Scaling Break Point 1 | note | S |
+| 253 | 2 | Filter Scaling Break Point 2 | note | A |
+| 255 | 2 | Filter Scaling Break Point 3 | note | S |
+| 257 | 2 | Filter Scaling Break Point 4 | note | S |
+| 259 | 2 | Filter Scaling Cutoff Offset 1 | raw = v + 128 | S |
+| 261 | 2 | Filter Scaling Cutoff Offset 2 | raw = v + 128 | S |
+| 263 | 2 | Filter Scaling Cutoff Offset 3 | raw = v + 128 | A |
+| 265 | 2 | Filter Scaling Cutoff Offset 4 | raw = v + 128 | A |
+| 267 | 2 | Filter Cutoff Key Follow |  | A |
+| 269 | 2 | HPF Cutoff Key Follow | raw = v + 64 | A |
+| 271 | 2 | Element EQ Type | 0–5 | A |
+| 273 | 2 | Element EQ Q | 0–31 | R |
+| 275 | 2 | Element EQ Low Frequency |  | A |
+| 277 | 2 | Element EQ Low Gain | 32–96 (±12 dB, 2.667 raw/dB) | A |
+| 279 | 2 | Element EQ High Frequency | 131–241 | A |
+| 281 | 2 | Element EQ High Gain | 32–96 (±12 dB, 2.667 raw/dB) | A |
+| 283 | 2 | Element LFO Wave | 0 Saw, 1 Triangle, 2 Square | A |
+| 285 | 2 | Element LFO Key On Reset | 0/1 | S |
+| 287 | 2 | Element LFO Delay | 0–127 | A |
+| 289 | 2 | Element LFO Speed (normal) | 0–63 | S |
+| 291 | 2 | Element LFO Amp Mod Depth | 0–127 | A |
+| 293 | 2 | Element LFO Pitch Mod Depth | 0–127 | A |
+| 295 | 2 | Element LFO Filter Mod Depth | 0–127 | A |
+| 297 | 2 | Element LFO Fade In Time | 0–127 | A |
+| 299 | 2 | Element LFO Phase Offset | 0–5 | R |
+| 301 | 2 | Element LFO Destination 1 Depth Ratio | 0–127 | S |
+| 303 | 2 | Element LFO Destination 2 Depth Ratio | 0–127 | S |
+| 305 | 2 | Element LFO Destination 3 Depth Ratio | 0–127 | S |
+| 307 | 2 | Element LFO Speed (extended) | 0–127 | A |
 
-This reference uses an **"audit abs" convention** where Element 1 base = abs 12469. For binary diff analysis of Y2L files, the conversion is:
-
-```
-filoffset = audit_abs + 687
-audit_abs = filoffset − 687
-```
-
-The constant 687 consists of: 64 (file header) + 8 (EPFM header) + 353 (EPFM data) + 8 (ESYS header) + 46 (ESYS data) + 8 (EFVT header) + 163 (EFVT data) + 8 (DPFM header) + 16 (DPFM sub-blob header including "Data..." and Performance Name prefix) + 13 (pre-Part area). Exact summation may vary per file type.
-
-**Verification:** The file offset where `waveform_lo = 6` (Init Normal AWM2 Element 1 = CFX v06 St) should be `687 + 12469 + 51 = 13207`. This is a reliable reference point for any binary analysis.
-
-**Note:** The serializer's `AWM2_ELEM_LAYOUT` uses a *different* convention where `ELEM_BASE = abs 12520`. Conversion to audit-abs:
-
-```
-audit_abs = AWM2_ELEM_LAYOUT_offset + 12520
-audit_rel_within_element = AWM2_ELEM_LAYOUT_offset + 51
-```
-
-Summary of three different "abs" conventions in the project:
-- **audit abs** (this reference): Element 1 base = 12469
-- **AWM2_ELEM_LAYOUT** (serializer): Element 1 base = 12520 (ELEM_BASE = audit_abs − 51)
-- **AWM2_ELEM1_BASE** (serializer): 12532 (audit_abs + 63)
-
-### Per-element fields — COMPLETE
-
-All rel values are within the 313-byte element. Element 1 base = audit abs 12469.
-
-#### Header & metadata
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +0 | `element_header` | bool | E1=1, E2-8=0 | ★★★★★ |
-| +1 | `keyondly_sync` | bool | 0 | ★★★★★ |
-| +2 | `aeg_half_damper` | bool | 0 | ★★★★★ |
-| +6 | `extended_lfo` | bool | 1 | ★★★★★ |
-| +49 | `elem_group` | direct | 0 | ★★★★★ |
-| +51 | `waveform_lo` | u8 | varies | ★★★★★ |
-| +59 | `pan` | c64 | 64 | ★★★★★ |
-| +61 | `aeg_random_pan` | u8 | 0 | ★★★★★ |
-| +63 | `aeg_alternate_pan` | c64 | 64 | ★★★★★ |
-| +65 | `aeg_scaling_pan` | c64 | 64 | ★★★★★ |
-| +67 | `xa_control` | enum | 0 | ★★★★★ |
-| +69 | `note_limit_low` | MIDI | 0 | ★★★★★ |
-| +71 | `note_limit_high` | MIDI | 127 | ★★★★★ |
-| +73 | `vel_limit_low` | u8 | 1 | ★★★★★ |
-| +75 | `vel_limit_high` | u8 | 127 | ★★★★★ |
-| +77 | `vel_xfade` | u8 | 0 | ★★★★★ |
-| +79 | `delay_length` | u8 | 0 | ★★★★★ |
-| +81 | `elem_connect` | enum | 1 | ★★★★★ |
-| +85 | `keyondly_sync_delay` | u8 | 11 | ★★★★★ |
-
-`extended_lfo` at rel +6 determines which Speed byte the UI shows — rel +289 when OFF, rel +307 when ON. Default is ON for Init Normal AWM2.
-
-#### AMP block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +91 | `level` | direct | 127 | ★★★★★ |
-| +93 | `amp_level_vel` | c64 | 64 | ★★★★★ |
-| +95 | `aeg_offset` | c64 | 0 | ★★★★★ |
-| +97 | `amp_level_curve` | enum | 3 | ★★★★★ |
-| +99 | `aeg_attack` | u8 | 0 | ★★★★★ |
-| +101 | `aeg_decay1` | c64 | 64 | ★★★★★ |
-| +103 | `aeg_decay2` | c64 | 64 | ★★★★★ |
-| +105 | `aeg_half_damper_time` | u8 | 127 | ★★★★★ |
-| +107 | `aeg_release` | u8 | 50 | ★★★★★ |
-| +109 | `aeg_initial_level` | u8 | 0 | ★★★★★ |
-| +111 | `aeg_attack_level` | u8 | 127 | ★★★★★ |
-| +113 | `aeg_decay1_level` | u8 | 127 | ★★★★★ |
-| +115 | `aeg_decay2_level` | u8 | 127 | ★★★★★ |
-| +117 | `amp_segment_decay` | u8 | 4 | ★★★★★ |
-| +119 | `amp_time_vel` | c64 | 64 | ★★★★★ |
-
-#### Pitch block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +149 | `coarse_tune` | c64 | 64 | ★★★★★ |
-| +151 | `fine_tune` | c64 | 64 | ★★★★★ |
-| +153 | `pitch_vel` | c64 | 64 | ★★★★★ |
-| +155 | `pitch_random` | u8 | 0 | ★★★★★ |
-| +157 | `pitch_key` | u8 | 96 | ★★★★★ |
-| +159 | `pegKFCenterNote` | MIDI | 60 | ★★★★★ |
-| +161 | `fine_key` | c64 | 64 | ★★★★★ |
-| +163 | `peg_hold_time` | u8 | 0 | ★★★★★ |
-
-#### PEG block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +169 | `peg_signature` | u8 | 64 | ★★★★★ |
-| +173 | `peg_level_hold` | c128 | 128 | ★★★★★ |
-| +175 | `peg_level_attack` | c128 | 128 | ★★★★★ |
-| +177 | `peg_level_decay1` | c128 | 128 | ★★★★★ |
-| +179 | `peg_level_decay2` | c128 | 128 | ★★★★★ |
-| +181 | `peg_level_release` | c128 | 128 | ★★★★★ |
-| +185 | `peg_segment` | enum | 4 | ★★★★★ |
-| +187 | `peg_time_vel` | c64 | 64 | ★★★★★ |
-| +189 | `peg_depth_vel` | c64 | 64 | ★★★★★ |
-| +191 | `peg_curve` | enum | 2 | ★★★★★ |
-| +193 | `peg_time_key` | c64 | 64 | ★★★★★ |
-| +195 | `peg_center_key` | MIDI | 60 | ★★★★★ |
-
-#### Filter block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +201 | `filter_type` | enum | 4 | ★★★★★ |
-| +203 | `filter_cutoff_lo` | u16le | 128 | ★★★★★ |
-| +205 | `filter_cutoff_vel` | c64 | 64 | ★★★★★ |
-| +207 | `filter_resonance` | u8 | 0 | ★★★★★ |
-| +209 | `filter_resonance_vel` | c64 | 64 | ★★★★★ |
-| +211 | `hpf_cutoff_lo` | u16le | 0 | ★★★★★ |
-| +213 | `filter_distance` | c128 | 128 | ★★★★★ |
-| +215 | `filter_gain` | u8 | 230 | ★★★★★ |
-
-Filter type values: LPF24A=1, LPF18=2, default=4, DualBEF=17.
-
-#### FEG block (Filter Envelope)
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +219 | `filter_time_attack` | u8 | 0 | ★★★★★ |
-| +221 | `filter_time_decay1` | c64 | 64 | ★★★★★ |
-| +223 | `filter_time_decay2` | c64 | 64 | ★★★★★ |
-| +225 | `filter_time_release` | u8 | 80 | ★★★★★ |
-| +227 | `filter_level_hold` | c128 | 128 | ★★★★★ |
-| +229 | `filter_level_attack` | u8 | 255 | ★★★★★ |
-| +231 | `filter_level_decay1` | u8 | 255 | ★★★★★ |
-| +233 | `filter_level_decay2` | u8 | 255 | ★★★★★ |
-| +235 | `filter_level_release` | c128 | 128 | ★★★★★ |
-| +237 | `filter_feg_depth` | c104 | 104 | ★★★★★ |
-| +239 | `filter_segment` | enum | 4 | ★★★★★ |
-| +241 | `filter_time_vel` | c64 | 64 | ★★★★★ |
-| +243 | `feg_depth_vel` | c64 | 64 | ★★★★★ |
-| +245 | `filter_curve` | enum | 2 | ★★★★★ |
-
-#### EQ block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +271 | `eq_type` | enum | 0 | ★★★★★ |
-| +273 | `eq_q_or_resonance` | u8 | 0 | ★★★★★ |
-| +275 | `eq_low_freq` | u8 | 54 | ★★★★★ |
-| +277 | `eq_low_gain` | c64 | 64 | ★★★★★ |
-| +279 | `eq_high_freq` | u8 | 231 | ★★★★★ |
-| +281 | `eq_high_gain` | c64 | 64 | ★★★★★ |
-
-EQ type values: 0=2-band, 1=P.EQ, 2=Boost6.
-
-#### LFO block
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +283 | `lfo_wave` | enum | 1 | ★★★★★ |
-| +285 | `lfo_keyonreset` | bool | 1 | ★★★★★ |
-| +287 | `lfo_delay` | u8 | 0 | ★★★★★ |
-| +289 | `lfoSpeed` | u8 0..63 | 38 | ★★★★★ |
-| +291 | `lfo_amp_mod_depth` | u8 | 0 | ★★★★★ |
-| +293 | `lfo_pitch_mod_depth` | u8 | 0 | ★★★★★ |
-| +295 | `lfo_filter_mod_depth` | u8 | 0 | ★★★★★ |
-| +297 | `lfo_fade_in` | u8 | 0 | ★★★★★ |
-| +307 | `lfo_extended_speed` | u16le 0..415 | 60 | ★★★★★ |
-
-LFO wave: Saw=0, Tri=1, Square=2. `lfoSpeed` (+289) is active when `extended_lfo`=0; `lfo_extended_speed` (+307) is active when `extended_lfo`=1.
-
-#### AMP Level Scaling (5 BP + 4 offsets)
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +121 | `amp_time_key` | c64 | 64 | ★★★★★ |
-| +123 | `amp_scaling_center_key` | MIDI | 24 | ★★★★★ |
-| +125 | `amp_scaling_bp1` | MIDI | 36 | ★★★★★ |
-| +127 | `amp_scaling_bp2` | MIDI | 48 | ★★★★★ |
-| +129 | `amp_scaling_bp3` | MIDI | 60 | ★★★★★ |
-| +131 | `amp_scaling_bp4` | MIDI | 72 | ★★★★★ |
-| +133 | `amp_scaling_offset1` | c128 | 128 | ★★★★★ |
-| +135 | `amp_scaling_offset2` | c128 | 128 | ★★★★★ |
-| +137 | `amp_scaling_offset3` | c128 | 128 | ★★★★★ |
-| +139 | `amp_scaling_offset4` | c128 | 128 | ★★★★★ |
-| +141 | `level_key` | c64 | 64 | ★★★★★ |
-| +143 | `amp_release_adj` | c64 | 64 | ★★★★★ |
-
-#### Filter Level Scaling (5 BP + 4 offsets)
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +247 | `filter_time_key` | c64 | 64 | ★★★★★ |
-| +249 | `filter_scaling_center_key` | MIDI | 24 | ★★★★★ |
-| +251 | `filter_scaling_bp1` | MIDI | 36 | ★★★★★ |
-| +253 | `filter_scaling_bp2` | MIDI | 48 | ★★★★★ |
-| +255 | `filter_scaling_bp3` | MIDI | 60 | ★★★★★ |
-| +257 | `filter_scaling_bp4` | MIDI | 72 | ★★★★★ |
-| +259 | `filter_scaling_cutoff_offset1` | c128 | 128 | ★★★★★ |
-| +261 | `filter_scaling_cutoff_offset2` | c128 | 128 | ★★★★★ |
-| +263 | `filter_scaling_cutoff_offset3` | c128 | 128 | ★★★★★ |
-| +265 | `filter_scaling_cutoff_offset4` | c128 | 128 | ★★★★★ |
-| +267 | `element_edit_counter` | u8 | 74 | ★★★★★ [INTERN] |
-| +269 | `hpf_cutoff_key` | c64 | 64 | ★★★★★ |
-
-#### LFO Element Matrix
-
-| Rel | Field | Encoding | Default | Status |
-|---:|---|---|---:|:---:|
-| +299 | `element_lfo_phase_offset` | enum | 0 | ★★★★★ |
-| +301 | `element_lfo_dest1_depth` | u8 | 127 | ★★★★★ |
-| +303 | `element_lfo_dest2_depth` | u8 | 127 | ★★★★★ |
-| +305 | `element_lfo_dest3_depth` | u8 | 127 | ★★★★★ |
-
-### XA Control enum (rel +67)
-0=Normal, 1=Legato, 2=KeyOff, 3=Cycle, 4=Random, 5=A.Sw Off, 6=A.Sw1 On, 7=A.Sw2 On
-
-### [INTERN] bytes within AWM2 element
-
-The following positions are firmware constants (verified 100% constant across 408 AWM2 test files):
-
-| Rel | Default | Description |
-|---:|---:|---|
-| +46 | 40 | Firmware constant |
-| +90 | 54 | Firmware constant |
-| +148 | 48 | Firmware constant |
-| +200 | 108 | Firmware constant |
-| +309..+311 | 0 | Padding |
-| +312 | 43 (0x2B '+') | Inter-element separator |
-
-**Per-element summary:**
-- 128 UI-mapped fields ★★★★★
-- 8 [INTERN] bytes
-- ~177 multi-byte split bytes (u16le hi-byte etc., already counted in UI fields)
-
-Element 8 shows a different value at rel +312 because the DSYS chunk starts immediately after Element 8 without a padding zone.
+Filter Type uses the FM-X filter list (0 LPF24D … 21 Thru; `ysfc_enums.FILTER_TYPES_M`). XA Control: 0 Normal, 1 Legato, 2 Key Off, 3 Cycle, 4 Random, 5 A.SW Off, 6 A.SW1 On, 7 A.SW2 On.
 
 ---
 
 ## FM-X Engine
 
-**Engine pool start:** payload 12466
-**Pre-OP block:** rel +0..+147
-**OP1 base:** payload 12676 (= engine rel +210)
-**OP stride:** 123 bytes, 8 operators
+ESP rel 0 = 12465. Operator n data = ESP rel 207 + (n−1)·123 (OP1 = **12672**). Coarse/Fine are at operator rel 4/6.
 
-### Pre-OP block
+### Pre-operator area, filter and FEG
 
-#### PEG (Pitch EG) — rel +11..+41
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 12465 | 0 | 1 | Random Pan Depth | 0 … 127 | raw = v |
+| 12467 | 2 | 1 | Alternate Pan Depth | L64 … R63 | raw = v +64 |
+| 12469 | 4 | 1 | Scaling Pan Depth | -64 … +63 | raw = v +64 |
+| 12471 | 6 | 1 | Key On Delay Time Length | 0 … 127 | raw = v |
+| 12473 | 8 | 1 | Key On Delay Tempo Sync Switch | OFF … ON | 0=OFF, 1=ON |
+| 12475 | 10 | 1 | Key On Delay Note Length | 1/16 … 1/4 x 8 | enum 5=1/16 … 21=1/4 x 8 |
+| 12477 | 12 | 1 | Pitch Velocity Sensitivity | -64 … +63 | raw = v +64 |
+| 12479 | 14 | 1 | Random Pitch Depth | 0 … 127 | raw = v |
+| 12481 | 16 | 1 | Pitch Key Follow Sensitivity | -200% … +200% | table |
+| 12483 | 18 | 1 | Pitch Key Follow Sensitivity Center Note | C -2 … G  8 | enum 0=C -2 … 127=G  8 |
+| 12485 | 20 | 1 | PEG Initial Level | -50 … +50 | raw = v +50 |
+| 12487 | 22 | 1 | PEG Attack Level | -50 … +50 | raw = v +50 |
+| 12489 | 24 | 1 | PEG Decay 1 Level | -50 … +50 | raw = v +50 |
+| 12491 | 26 | 1 | PEG Decay 2 Level | -50 … +50 | raw = v +50 |
+| 12493 | 28 | 1 | PEG Release Level | -50 … +50 | raw = v +50 |
+| 12495 | 30 | 1 | PEG Attack Time | 0 … 99 | raw = v |
+| 12497 | 32 | 1 | PEG Decay 1 Time | 0 … 99 | raw = v |
+| 12499 | 34 | 1 | PEG Decay 2 Time | 0 … 99 | raw = v |
+| 12501 | 36 | 1 | PEG Release Time | 0 … 99 | raw = v |
+| 12503 | 38 | 1 | PEG Depth Vel Sensitivity | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12505 | 40 | 1 | PEG Depth | 8 oct … 0.5 oct | 0=8 oct, 1=2 oct, 2=1 oct, 3=0.5 oct |
+| 12507 | 42 | 1 | PEG Time Key Follow | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12509 | 44 | 1 | 2nd LFO Wave | Triangle … S/H | 0=Triangle, 1=Saw Down, 2=Saw Up, 3=Square, 4=Sine, 5=S/H |
+| 12511 | 46 | 1 | 2nd LFO Speed | 0 … 99 | raw = v |
+| 12513 | 48 | 1 | 2nd LFO Phase | 0° … 270° | 0=0°, 1=90°, 2=180°, 3=270° |
+| 12515 | 50 | 1 | 2nd LFO Delay Time | 0 … 99 | raw = v |
+| 12517 | 52 | 1 | 2nd LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12519 | 54 | 1 | 2nd LFO Pitch Mod Depth | 0 … 99 | raw = v |
+| 12521 | 56 | 1 | 2nd LFO Amp Mod Depth | 0 … 99 | raw = v |
+| 12523 | 58 | 1 | 2nd LFO Filter Mod Depth | 0 … 99 | raw = v |
+| 12525 | 60 | 1 | Algorithm Number | 1 … 88 | raw = v -1 |
+| 12527 | 62 | 1 | Feedback Level | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12529 | 64 | 1 | LFO Speed Range | Normal … Extended | 0=Normal, 1=Extended |
+| 12531 | 66 | 2 | LFO Extended Speed | 0 … 415 | raw = v |
+| 12533 | 68 | 1 | FM Depth | -99 … +99 | raw = v +128 |
+| 12535 | 70 | 1 | FM Harmonics | -99 … +99 | raw = v +128 |
+| 12537 | 72 | 1 | FM Attack | -99 … +99 | raw = v +128 |
+| 12539 | 74 | 1 | FM Decay | -99 … +99 | raw = v +128 |
+| 12541 | 76 | 1 | FM Sustain | -99 … +99 | raw = v +128 |
+| 12543 | 78 | 1 | FM Release | -99 … +99 | raw = v +128 |
+| 12545 | 80 | 1 | FM Texture | -99 … +99 | raw = v +128 |
+| 12551 | 86 | 1 | Filter Type | LPF24D … Thru | enum 0=LPF24D … 21=Thru |
+| 12553 | 88 | 2 | Filter Cutoff Frequency | 0 … 1023 | raw = v |
+| 12555 | 90 | 1 | Filter Cutoff Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12557 | 92 | 1 | Filter Resonance/Width | 0 … 127 | raw = v |
+| 12559 | 94 | 1 | Resonance Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12561 | 96 | 2 | HPF Cutoff Frequency | 0 … 1023 | raw = v |
+| 12563 | 98 | 1 | Distance | -128 … +127 | raw = v +128 |
+| 12565 | 100 | 1 | Filter Gain | 0 … 255 | raw = v |
+| 12567 | 102 | 1 | FEG Hold Time | 0 … 127 | raw = v |
+| 12569 | 104 | 1 | FEG Attack Time | 0 … 127 | raw = v |
+| 12571 | 106 | 1 | FEG Decay 1 Time | 0 … 127 | raw = v |
+| 12573 | 108 | 1 | FEG Decay 2 Time | 0 … 127 | raw = v |
+| 12575 | 110 | 1 | FEG Release Time | 0 … 127 | raw = v |
+| 12577 | 112 | 1 | FEG Hold Level | -128 … +127 | raw = v +128 |
+| 12579 | 114 | 1 | FEG Attack Level | -128 … +127 | raw = v +128 |
+| 12581 | 116 | 1 | FEG Decay 1 Level | -128 … +127 | raw = v +128 |
+| 12583 | 118 | 1 | FEG Decay 2 Level | -128 … +127 | raw = v +128 |
+| 12585 | 120 | 1 | FEG Release Level | -128 … +127 | raw = v +128 |
+| 12587 | 122 | 1 | FEG Depth | -64 … +63 | raw = v +64 |
+| 12589 | 124 | 1 | FEG Time Velocity Sensitivity Segment | Attack … All | 0=Attack, 1=Atk+Dcy, 2=Decay, 3=Atk+Rls, 4=All |
+| 12591 | 126 | 1 | FEG Time Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12593 | 128 | 1 | FEG Depth Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12595 | 130 | 1 | FEG Depth / Vel Curve | 0 … 4 | 0=0, 1=1, 2=2, 3=3, 4=4 |
+| 12597 | 132 | 1 | FEG Time Key Follow | -64 … +63 | raw = v +64 |
+| 12599 | 134 | 1 | FEG Time Key Follow Sensitivity Center Note | C -2 … G  8 | enum 0=C -2 … 127=G  8 |
+| 12601 | 136 | 1 | Filter Cutoff Key Follow | -200% … +200% | table |
+| 12619 | 154 | 1 | HPF Cutoff Key Follow | -200% … +200% | table |
 
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +11 | peg_pitch_velocity | c64 | 64 |
-| +13 | peg_random_pitch | u8 | 0 |
-| +15 | peg_pitch_key | c96 | 96 |
-| +17 | peg_center_key | MIDI | 60 |
-| +19 | peg_level_initial | c50 | 50 |
-| +21 | peg_level_attack | c50 | 50 |
-| +23 | peg_level_decay1 | c50 | 50 |
-| +25 | peg_level_decay2 | c50 | 50 |
-| +27 | peg_level_release | c50 | 50 |
-| +29 | peg_time_attack | direct | 0 |
-| +31 | peg_time_decay1 | direct | 0 |
-| +33 | peg_time_decay2 | direct | 0 |
-| +35 | peg_time_release | direct | 0 |
-| +37 | peg_depth_velocity | direct | 0 |
-| +39 | peg_depth | enum | 0 |
-| +41 | peg_time_key | direct | 0 |
+### Operator (OP1; OPn = + 123·(n−1))
 
-#### Common LFO + Algorithm — rel +43..+69
-- `+43` lfo_wave (enum, default 5)
-- `+47` second_lfo_phase (enum, default 0)
-- `+49` second_lfo_delay (u8, default 0)
-- `+51` key_on_reset (bool)
-- `+59` algo (u8, default 69)
-- `+61` feedback (u8)
-- `+63` second_lfo_extended (bool, default 1)
-- `+65` second_lfo_wave_speed (u8, default 50)
-- `+69` op1_fm_harmonics (u8, default 128)
-
-#### Filter — rel +81..+93
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +81 | filter_type | enum | 21 |
-| +83 | filter_cutoff | u16le | 1023 |
-| +85 | filter_cutoff_vel | c64 | 64 |
-| +87 | filter_resonance | direct | 10 |
-| +89 | filter_resonance_vel | direct | 64 |
-| +91 | filter_hpf_cutoff | direct | 0 |
-| +93 | filter_resonance_vel_v | c64 | 64 |
-
-Filter type values: Thru=21, LPF12+HPF12=4.
-
-#### FEG (Filter EG) — rel +95..+131
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +95 | feg_gain | u8 direct (0..255) | 255 |
-| +97 | feg_hold_time | direct | 0 |
-| +99 | feg_attack_time | direct | 0 |
-| +101 | feg_decay_time | direct | 0 |
-| +103 | feg_sustain_time | direct | 0 |
-| +105 | feg_release_time | direct | 0 |
-| +107 | feg_hold_level | c128 | 128 |
-| +109 | feg_attack_level | c128 | 128 |
-| +111 | feg_decay_level | c128 | 128 |
-| +113 | feg_sustain_level | c128 | 128 |
-| +115 | feg_release_level | c128 | 128 |
-| +117 | feg_depth | c128 | 104 |
-| +119 | feg_segment | enum 0..4 | 4=All |
-| +121 | feg_time_vel | c64 | 64 |
-| +123 | feg_depth_vel | c64 | 64 |
-| +125 | feg_curve | enum 0..4 | 2 |
-| +131 | feg_time_key_v | c64 | 64 |
-
-#### Key Follow — rel +127..+147
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +127 | time_key_scaling | c64 | 64 |
-| +129 | center_key | MIDI | 24=C2 |
-| +133 | break_point_1 | MIDI | 36 |
-| +135 | break_point_2 | MIDI | 48 |
-| +137 | break_point_3 | MIDI | 60 |
-| +139 | break_point_4 | MIDI | 72 |
-| +141 | cutoff_offset_1 | c128 | 128 |
-| +143 | cutoff_offset_2 | c128 | 128 |
-| +145 | cutoff_offset_3 | c128 | 128 |
-| +147 | cutoff_offset_4 | c128 | 128 |
-
-#### OP1-specific Pre-OP fields
-- `+206` op1_keyonreset (bool, default 1)
-- `+208` op1_freq_mode (enum 0=Ratio, 1=Fixed)
-
-### OP block (123 bytes per operator, OP1..OP8)
-
-Per-OP field layout (offsets relative to OP_BASE):
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +0 | coarse | u8 | 1 |
-| +2 | fine | u8 | 0 |
-| +4 | detune | c16 | 15 |
-| +6 | pitch_key_fixed | u8 | 0 |
-| +8 | pitch_vel_fixed | u8 | 7 |
-| +10 | spectral_form | enum 0..6 | 0 |
-| +12 | spectral_skirt | u8 | 0 |
-| +14 | spectral_resonance | u8 | 0 |
-| +16 | level_initial | c50 | 50 |
-| +18 | level_attack | c50 | 50 |
-| +20 | time_attack | u8 | 0 |
-| +22 | time_delay | u8 | 0 |
-| +24 | aeg_attack_level | u8 | 99 |
-| +26 | aeg_decay1_level | u8 | 99 |
-| +28 | aeg_decay2_level | u8 | 99 |
-| +30 | aeg_release_level | u8 | 0 |
-| +32 | attack | u8 | 0 |
-| +34 | decay1 | u8 | 0 |
-| +36 | decay2 | u8 | 0 |
-| +38 | release | u8 | 40 |
-| +40 | hold | u8 | 0 |
-| +42 | time_key | u8 | 0 |
-| +44 | level | u8 | 0 |
-| +46 | aeg_breakpoint | MIDI | 39 |
-| +48 | lvl_key_lo | u8 | 0 |
-| +50 | lvl_key_hi | u8 | 0 |
-| +52 | curve_lo | enum | 0 |
-| +54 | curve_hi | enum | 0 |
-| +56 | level_vel | u8 | 7 |
-| +58 | second_lfo_pitch_mod_dest | enum 0..7 | 3 |
-| +60 | second_lfo_amp_mod_dest | enum 0..7 | 3 |
-| +62 | pitch_controller_sensitivity | centered source code 7 | 0 |
-| +64 | level_controller_sensitivity | centered source code 7 | 0 |
-| +66 | first_lfo_dest1_depth_ratio | u8 | 127 |
-| +68 | first_lfo_dest2_depth_ratio | u8 | 127 |
-| +70 | first_lfo_dest3_depth_ratio | u8 | 127 |
-
-Per-OP fields `second_lfo_pitch_mod_dest` (+58) and `second_lfo_amp_mod_dest` (+60) are replicated across all 8 operators with stride 123. OP-relative +62/+64 and +66/+68/+70 are user-editable FM-X control/modulation fields verified in the v1.0.72–v1.0.76 ESP-tested lineage; they must not be treated as firmware trailers.
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 12672 | 0 | 1 | Oscillator Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12674 | 2 | 1 | Oscillator Frequency Mode | Ratio … Fixed | 0=Ratio, 1=Fixed |
+| 12680 | 8 | 1 | Detune | -15 … +15 | raw = v +15 |
+| 12682 | 10 | 1 | Pitch Key Follow Sensitivity | 0 … 99 | raw = v |
+| 12684 | 12 | 1 | Pitch Velocity Sensitivity | -7 … +7 | raw = v +7 |
+| 12686 | 14 | 1 | Spectral Form | Sine … Res 2 | 0=Sine, 1=All 1, 2=All 2, 3=Odd 1, 4=Odd 2, 5=Res 1, 6=Res 2 |
+| 12688 | 16 | 1 | Spectral Skirt | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12690 | 18 | 1 | Spectral Resonance | 0 … 99 | raw = v |
+| 12692 | 20 | 1 | PEG Initial Level | -50 … +50 | raw = v +50 |
+| 12694 | 22 | 1 | PEG Attack Level | -50 … +50 | raw = v +50 |
+| 12696 | 24 | 1 | PEG Attack Time | 0 … 99 | raw = v |
+| 12698 | 26 | 1 | PEG Decay Time | 0 … 99 | raw = v |
+| 12700 | 28 | 1 | AEG Attack Level | 0 … 99 | raw = v |
+| 12702 | 30 | 1 | AEG Decay 1 Level | 0 … 99 | raw = v |
+| 12704 | 32 | 1 | AEG Decay 2 Level | 0 … 99 | raw = v |
+| 12706 | 34 | 1 | AEG Release(Hold) Level | 0 … 99 | raw = v |
+| 12708 | 36 | 1 | AEG Attack Time | 0 … 99 | raw = v |
+| 12710 | 38 | 1 | AEG Decay 1 Time | 0 … 99 | raw = v |
+| 12712 | 40 | 1 | AEG Decay 2 Time | 0 … 99 | raw = v |
+| 12714 | 42 | 1 | AEG Release Time | 0 … 99 | raw = v |
+| 12716 | 44 | 1 | AEG Hold Time | 0 … 99 | raw = v |
+| 12718 | 46 | 1 | AEG Time Key Follow | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12720 | 48 | 1 | Operator Level | 0 … 99 | raw = v |
+| 12722 | 50 | 1 | Level Scaling Break Point | A -1 … C  8 | enum 0=A -1 … 99=C  8 |
+| 12724 | 52 | 1 | Level Scaling Low Depth | 0 … 99 | raw = v |
+| 12726 | 54 | 1 | Level Scaling High Depth | 0 … 99 | raw = v |
+| 12728 | 56 | 1 | Level Scaling Low Curve | -Linear … +Linear | 0=-Linear, 1=-Exp, 2=+Exp, 3=+Linear |
+| 12730 | 58 | 1 | Level Scaling High Curve | -Linear … +Linear | 0=-Linear, 1=-Exp, 2=+Exp, 3=+Linear |
+| 12732 | 60 | 1 | Level Velocity Sensitivity | -7 … +7 | raw = v +7 |
+| 12734 | 62 | 1 | Pitch Mod Depth Offset | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12736 | 64 | 1 | Amp Mod Depth Offset | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12738 | 66 | 1 | Pitch Controller Sensitivity | -7 … +7 | raw = v +7 |
+| 12740 | 68 | 1 | Level Controller Sensitivity | -7 … +7 | raw = v +7 |
 
 ---
 
 ## Drum Engine
 
-**Engine pool start:** payload 12466 (Drum Key 1 base = payload 12469, abs 13160)
-**Drum Key stride:** 68 bytes per key
-**Drum Key count:** 73 (C0..C6, MIDI 12..84)
-**Address convention:** Drum uses `filoffset = audit + 669` (vs +687 for AWM2/AN-X/FM-X)
+Key k data = block start + 9 + (k−1)·68 (key 1 = **12469**); key k plays MIDI note 23 + k (key 1 = note 24 = C0 with C3 = 60, key 73 = note 96). Drum parts use the common Part Common layout above. All key fields are u16 LE.
 
-### Drum has its own Part Common layout
-
-Drum Part Common rel +144/+146 are **filter fields**, not AEG offsets. The interpretation of Part Common rel +126..+158 is therefore engine-type dependent. For Drum:
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +126 | drum_aeg_attack | c64 | 64 |
-| +128 | drum_aeg_decay | c64 | 64 |
-| +130 | drum_aeg_sustain | c64 | 64 |
-| +132 | drum_aeg_release | c64 | 64 |
-| +144 | drum_filter_cutoff | c64 | 64 |
-| +146 | drum_filter_resonance | c64 | 64 |
-
-### Drum Key fields (per key, rel within 68-byte key block)
-
-| Rel | Field | Encoding | Default |
-|---:|---|---|---:|
-| +0 | drumKeySW | bool | 1 |
-| +4 | drumKeyRcvNoteOff | bool | 0 |
-| +6 | drumKeyAssignMode | enum | 1 |
-| +8 | drumKeyGroup | enum | 0 |
-| +10 | drumKeyWaveformNumber | u16le | 28 |
-| +12 | drumKeyPan | c64 | 64 |
-| +14 | drumKeyRandomPan | direct | 0 |
-| +16 | drumKeyAlternatePan | c64 | 64 |
-| +22 | drumKeyConnect | enum | 1 |
-| +26 | drumKeyLevel | direct | 127 |
-| +28 | drumKeyLevelVel | c64 | 64 |
-| +30 | drumKeyTimeAttack | direct | 0 |
-| +32 | drumKeyTimeDecay1 | direct | 96 |
-| +34 | drumKeyTimeDecay2 | direct | 80 |
-| +36 | drumKeyLevelDecay1 | direct | 127 |
-| +38 | drumKeyCoarse | c64 | 64 |
-| +40 | drumKeyFine | c64 | 64 |
-| +42 | drumKeyPitchVel | c64 | 64 |
-| +44 | drumKeyFilterCutoff | u16le | 1023 |
-| +46 | drumKeyFilterCutoffVel | c64 | 64 |
-| +48 | drumKeyFilterResonance | direct | 0 |
-| +50 | drumKeyHpfCutoff | u16le | 0 |
-| +52 | drumKeyEqType | enum | 0 |
-| +56 | drumKeyEqLowFreq | direct | 54 |
-| +58 | drumKeyEqLowGain | c64 | 64 |
-| +60 | drumKeyEqHiFreq | direct | 231 |
-| +62 | drumKeyEqHiGain | c64 | 64 |
-
-### Drum Part Common (Part-level fields, absolute addresses)
-
-| Abs | Field | Encoding | Default |
-|---:|---|---|---:|
-| 6736 | drumPartElemPanToggle | bool | 1 |
-| 6802 | drumPartArpPlayOnly | bool | 0 |
-| 6815 | drumPartMainCategory | enum | 16 |
-| 6819 | drumPartVelLimitLow | u8 | 1 |
-| 6821 | drumPartVelLimitHigh | u8 | 127 |
-| 6823 | drumPartNoteLimitLow | MIDI | 0 |
-| 6825 | drumPartNoteLimitHigh | MIDI | 127 |
-| 6827 | drumPartVelDepth | c64 | 64 |
-| 6829 | drumPartVelOffset | c64 | 64 |
-| 6831 | drumPartVolume | u8 | 100 |
-| 6833 | drumPartPan | c64 | 64 |
-| 6835 | drumPartReverbSend | u8 | 0 |
-| 6837 | drumPartVariationSend | u8 | 0 |
-| 6839 | drumPartDryLevel | u8 | 127 |
-| 6847 | drumPartOutput | enum | 0 |
-| 6849 | drumPartFilterAegAttack | c64 | 64 |
-| 6851 | drumPartFilterAegDecay | c64 | 64 |
-| 6853 | drumPartFilterAegSustain | c64 | 64 |
-| 6855 | drumPartFilterAegRelease | c64 | 64 |
-| 6867 | drumPartFilterCutoff | c64 | 64 |
-| 6869 | drumPartResonance | c64 | 64 |
-| 6903 | drumPartControlGroup | enum | 0 |
-| 6913 | drumPitchBendUpper | c64 | 66 |
-| 6915 | drumPitchBendLower | c64 | 62 |
-| 6917 | drumDetuneHz | u16le | 128 |
-| 6919 | drumNoteShift | c64 | 64 |
-| 6961 | drumPart2EqType | enum | 0 |
-
-### UI differences from other engines
-
-Drum does **not** have the Part Settings > AEG Offset menu that AWM2/FM-X/AN-X have. Instead, AEG is exposed as **absolute values** under the Filter/Amp tab. This means the Drum engine does not use the shared AEG offset block (rel +144..+150) like the other three engines, but has its own Part Common layout at the same byte positions.
-
-### [INTERN] bytes within Drum keys
-
-Of the 4964 bytes in the drum-key zone (68 × 73 keys), 4934 (99.4%) are firmware constants. Specifically:
-
-- 33 zero-padded byte positions per key (rel +1, +2, +3, +5, +7, +9, +13, +15, +17, +19, +20, +21, +23, +24, +25, +27, +29, +31, +33, +35, +37, +39, +41, +43, +47, +49, +53, +54, +55, +57, +59, +61, +63)
-- rel +18 (value 90) and rel +67 (value 64) — constant non-zero firmware values
+| Rel | B | Field | Encoding / range | Status |
+|---:|---|---|---|---|
+| 0 | 2 | Drum Key Switch | 0/1 | A |
+| 2 | 2 | (reserved, must be 0) | 0 | A |
+| 4 | 2 | Receive Note Off | 0/1 | S |
+| 6 | 2 | Key Assign Mode | 0 Single, 1 Multi | S |
+| 8 | 2 | Alternate Group |  | S |
+| 10 | 2 | Waveform Number | u16, high byte 0–29 | A |
+| 12 | 2 | Pan | raw = v + 64 | A |
+| 14 | 2 | Random Pan | 0–127 | A |
+| 16 | 2 | Alternate Pan | raw = v + 64 | A |
+| 18 | 2 | (unnamed field) | 0–127 | S |
+| 20 | 2 | (unnamed field) | default 64 | S |
+| 22 | 2 | Drum Key Connect | 0 Thru, 1 InsA, 2 InsB | A |
+| 24 | 2 | (unnamed field) | default 64 | S |
+| 26 | 2 | Level | 0–127 | A |
+| 28 | 2 | Level Velocity Sensitivity | raw = v + 64 | A |
+| 30 | 2 | AEG Attack Time | 0–127 | A |
+| 32 | 2 | AEG Decay 1 Time | 0–127 | A |
+| 34 | 2 | AEG Decay 2 Time | 0–127 | A |
+| 36 | 2 | AEG Decay 1 Level | 0–127 | A |
+| 38 | 2 | Coarse Tune | raw = v + 64, 16–112 (±48) | A |
+| 40 | 2 | Fine Tune | raw = v + 64 | A |
+| 42 | 2 | Pitch Velocity Sensitivity | raw = v + 64 | A |
+| 44 | 2 | Filter Cutoff | u16 0–1023 (high byte 0–3) | A |
+| 46 | 2 | Filter Cutoff Velocity Sensitivity | raw = v + 64 | A |
+| 48 | 2 | Filter Resonance | 0–127 | A |
+| 50 | 2 | HPF Cutoff | u16 0–1023 (high byte 0–3) | A |
+| 52 | 2 | EQ Type | 0–5 | A |
+| 54 | 2 | EQ Q | 0–31 | R |
+| 56 | 2 | EQ Low Frequency |  | A |
+| 58 | 2 | EQ Low Gain | 32–96 (±12 dB, 2.667 raw/dB) | A |
+| 60 | 2 | EQ High Frequency | 131–241 | A |
+| 62 | 2 | EQ High Gain | 32–96 (±12 dB, 2.667 raw/dB) | A |
 
 ---
 
 ## AN-X Engine
 
-**Engine pool start:** payload 12466
-**Pool size:** 684 bytes
+ESP rel 0 = 12465. Oscillator data OSC1 **12626**, OSC2 12751, OSC3 12876 (stride 125); filter data F1 **13005**, F2 13082 (stride 77); modifier data 13116.
 
-### Pre-OSC block (payload 12466..12489)
-- `12465` part_random_pan_anx (c64, default 0)
-- `12467` alternate_pan_anx (c64, default 64)
-- `12469` random_pan, `12471` scaling_pan
-- `12482` part_key_on_delay_sw (bool)
-- `12483` part_half_damper_sw (bool)
-- `12485` osc_reset_mode (enum: Off=0, Phase=1, Tune=2, Full=3)
-- `12487` voltage_drift (u8, default 64)
-- `12489` ageing (u8, default 100)
+### Pre-oscillator area
 
-### Pitch LFO (payload 12491..12511)
-- `12491..12503` Pitch LFO fields
-- `12509` pitch_lfo_delay
-- `12511` pitch_lfo_fadein
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 12465 | 0 | 1 | Random Pan Depth | 0 … 127 | raw = v |
+| 12467 | 2 | 1 | Alternate Pan Depth | L64 … R63 | raw = v +64 |
+| 12469 | 4 | 1 | Scaling Pan Depth | -64 … +63 | raw = v +64 |
+| 12471 | 6 | 1 | Key On Delay Time Length | 0 … 127 | raw = v |
+| 12473 | 8 | 1 | Key On Delay Tempo Sync Switch | OFF … ON | 0=OFF, 1=ON |
+| 12475 | 10 | 1 | Key On Delay Note Length | 1/16 … 1/4 x 8 | enum 5=1/16 … 21=1/4 x 8 |
+| 12477 | 12 | 1 | Unison | Off … 4 | 0=Off, 1=2, 2=4 |
+| 12479 | 14 | 1 | Unison Detune | 0 … 15 | raw = v |
+| 12481 | 16 | 1 | Unison Spread | 0 … 15 | raw = v |
+| 12485 | 20 | 1 | OSC Reset | Off … Full | 0=Off, 1=Phase, 2=Tune, 3=Full |
+| 12487 | 22 | 1 | Voltage Drift | 0 … 127 | raw = v |
+| 12489 | 24 | 1 | Ageing | -100 … +100 | raw = v +100 |
+| 12491 | 26 | 1 | Pitch EG Attack Time | 0 … 255 | raw = v |
+| 12493 | 28 | 1 | Pitch EG Decay Time | 0 … 255 | raw = v |
+| 12495 | 30 | 2 | Pitch EG Sustain Level | 0 … 511 | raw = v |
+| 12497 | 32 | 1 | Pitch EG Release Time | 0 … 255 | raw = v |
+| 12499 | 34 | 2 | PEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12501 | 36 | 1 | Pitch LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12503 | 38 | 2 | Pitch LFO Speed | 0 … 415 | raw = v |
+| 12505 | 40 | 1 | Pitch LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12507 | 42 | 1 | Pitch LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12509 | 44 | 1 | Pitch LFO Delay Time | 0 … 127 | raw = v |
+| 12511 | 46 | 1 | Pitch LFO Fade In Time | 0 … 214 | raw = v |
+| 12513 | 48 | 1 | Noise Generator Tone | 0 … 127 | raw = v |
+| 12515 | 50 | 1 | Noise Generator Out Select | Filter … Amp | 0=Filter, 1=Amp |
+| 12517 | 52 | 2 | Noise Out Level | 0 … 511 | raw = v |
+| 12519 | 54 | 2 | Noise Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12521 | 56 | 1 | FEG Attack Time | 0 … 255 | raw = v |
+| 12523 | 58 | 1 | FEG Decay Time | 0 … 255 | raw = v |
+| 12525 | 60 | 2 | FEG Sustain Level | 0 … 511 | raw = v |
+| 12527 | 62 | 1 | FEG Release Time | 0 … 255 | raw = v |
+| 12529 | 64 | 2 | FEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12531 | 66 | 1 | Filter LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12533 | 68 | 2 | Filter LFO Speed | 0 … 415 | raw = v |
+| 12535 | 70 | 1 | Filter LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12537 | 72 | 1 | Filter LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12539 | 74 | 1 | Filter LFO Delay Time | 0 … 127 | raw = v |
+| 12541 | 76 | 1 | Filter LFO Fade In Time | 0 … 214 | raw = v |
+| 12543 | 78 | 2 | Amplitude Level | 0 … 511 | raw = v |
+| 12545 | 80 | 2 | Amp Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12547 | 82 | 1 | Amplitude Level LFO Depth | -127 … +127 | raw = v +128 |
+| 12549 | 84 | 1 | Amplitude Level Key Follow | 0 … 127 | raw = v |
+| 12551 | 86 | 1 | Amplitude Saturator Drive | 0.00dB … 60.00dB | raw = 1.3333·v |
+| 12553 | 88 | 1 | Amplitude EG Attack Time | 0 … 255 | raw = v |
+| 12555 | 90 | 1 | Amplitude EG Decay Time | 0 … 255 | raw = v |
+| 12557 | 92 | 2 | Amplitude EG Sustain Level | 0 … 511 | raw = v |
+| 12559 | 94 | 1 | Amplitude EG Release Time | 0 … 255 | raw = v |
+| 12561 | 96 | 2 | AEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12563 | 98 | 1 | Amplitude LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12565 | 100 | 2 | Amplitude LFO Speed | 0 … 415 | raw = v |
+| 12567 | 102 | 1 | Amplitude LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12569 | 104 | 1 | Amplitude LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12571 | 106 | 1 | Amplitude LFO Delay Time | 0 … 127 | raw = v |
+| 12573 | 108 | 1 | Amplitude LFO Fade In Time | 0 … 214 | raw = v |
 
-### Noise block (payload 12513..12518)
-- `12513` noise_tone (u8, default 64)
-- `12515` noise_connect (enum, default 0)
-- `12518` noise_unknown_1 (u8, default 0)
+### Oscillator (OSC1; OSCn = + 125·(n−1))
 
-### FEG (Filter EG) block (payload 12517..12529)
-- `12517` feg_attack (direct, default 0)
-- `12519` feg_decay (direct, default 160)
-- `12521` feg_sustain (direct, default 0)
-- `12523` feg_release (direct, default 160)
-- `12525` feg_sustain_anx (u8, default 0)
-- `12527` feg_release_anx (u8, default 160)
-- `12529` feg_time_vel (preliminary)
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 12626 | 0 | 1 | Oscillator Wave | Saw1 … Sine | 0=Saw1, 1=Saw2, 2=Square, 3=Triangle, 4=Sine |
+| 12628 | 2 | 1 | Oscillator Octave | 64' … 1' | 0=64', 1=32', 2=16', 3=8', 4=4', 5=2', 6=1' |
+| 12630 | 4 | 2 | Oscillator Pitch | -1200cent … +1200cent | table |
+| 12632 | 6 | 2 | Oscillator Pitch EG Depth | -4800cent … +4800cent | table |
+| 12634 | 8 | 2 | PEG Depth / Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12636 | 10 | 2 | Oscillator Pitch LFO Depth | -4800cent … +4800cent | table |
+| 12638 | 12 | 1 | Oscillator Self Sync Pitch | 0cent … 4800cent | raw = 0.04·v |
+| 12640 | 14 | 2 | Sync Pitch Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12642 | 16 | 2 | Osc Self Sync EG Depth | -4800cent … +4800cent | raw = 0.04·v +256 |
+| 12644 | 18 | 2 | Osc Self Sync LFO Depth | -4800cent … +4800cent | raw = 0.04·v +256 |
+| 12646 | 20 | 1 | Oscillator Pulse Width | 1.0% … 99.0% | table |
+| 12648 | 22 | 2 | Pulse Width Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12650 | 24 | 1 | Osc Pulse Width EG Depth | -127 … +127 | raw = v +128 |
+| 12652 | 26 | 1 | Osc Pulse Width LFO Depth | -127 … +127 | raw = v +128 |
+| 12654 | 28 | 1 | Oscillator Wave Shaper | 0 … 255 | raw = v |
+| 12656 | 30 | 2 | Wave Shaper Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12658 | 32 | 1 | Osc Wave Shaper EG Depth | -127 … +127 | raw = v +128 |
+| 12660 | 34 | 1 | Osc Wave Shaper LFO Depth | -127 … +127 | raw = v +128 |
+| 12662 | 36 | 1 | Oscillator FM Level | 0 … 255 | raw = v |
+| 12664 | 38 | 2 | Osc FM Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12666 | 40 | 1 | Oscillator Ring Level | 0 … 255 | raw = v |
+| 12668 | 42 | 2 | Ring Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12670 | 44 | 1 | Oscillator Out Select | Filter … Amp | 0=Filter, 1=Amp |
+| 12672 | 46 | 1 | Oscillator Out Invert Enable | OFF … ON | 0=OFF, 1=ON |
+| 12674 | 48 | 2 | Oscillator Out Level | 0 … 511 | raw = v |
+| 12676 | 50 | 2 | Osc Out Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12678 | 52 | 1 | Oscillator EG Attack Time | 0 … 255 | raw = v |
+| 12680 | 54 | 1 | Oscillator EG Decay Time | 0 … 255 | raw = v |
+| 12682 | 56 | 2 | Oscillator EG Sustain Level | 0 … 511 | raw = v |
+| 12684 | 58 | 1 | Oscillator EG Release Time | 0 … 255 | raw = v |
+| 12686 | 60 | 1 | Oscillator LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12688 | 62 | 2 | Oscillator LFO Speed | 0 … 415 | raw = v |
+| 12690 | 64 | 1 | Oscillator LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12692 | 66 | 1 | Oscillator LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12694 | 68 | 1 | Oscillator LFO Delay Time | 0 … 127 | raw = v |
+| 12696 | 70 | 1 | Oscillator LFO Fade In Time | 0 … 214 | raw = v |
 
-### Filter LFO (payload 12531..12541)
-- `12531` filter_lfo_wave (enum: Triangle=2, Square=1)
-- `12533` filter_lfo_speed (u16le, default 208)
-- `12537` filter_lfo_phase (enum 16-step)
-- `12539` filter_lfo_delay
-- `12541` filter_lfo_fadein
+### Filter (F1; F2 = + 77)
 
-### Amp + AEG block (payload 12543..12557)
-- `12543` amp_level (u16le)
-- `12545` amp_level_vel
-- `12547` amp_lfo_depth (c128, default 128)
-- `12549` amp_aeg_attack (direct, default 0)
-- `12551` amp_aeg_decay (direct, default 160)
-- `12553` amp_aeg_sustain (u16le, default 511)
-- `12555` amp_aeg_release (direct, default 115)
-- `12557` amp_aeg_time_vel (direct, default 0)
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 13005 | 0 | 1 | Filter Type | Thru … BPF6 | enum 0=Thru … 10=BPF6 |
+| 13007 | 2 | 2 | Filter Cutoff | 0 … 1023 | raw = v |
+| 13009 | 4 | 2 | Filter Cutoff Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13011 | 6 | 2 | Filter Cutoff EG Depth | -9600 … +9600 | raw = 0.02·v +256 |
+| 13013 | 8 | 2 | FEG Depth Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13015 | 10 | 2 | Filter Cutoff LFO Depth | -9600 … +9600 | raw = 0.02·v +256 |
+| 13017 | 12 | 1 | Filter Cutoff Key Follow | Off … 2oct | 0=Off, 1=1/3oct, 2=1/2oct, 3=2/3oct, 4=1oct, 5=2oct |
+| 13019 | 14 | 1 | Filter Resonance | 0 … 255 | raw = v |
+| 13021 | 16 | 2 | Resonance Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13023 | 18 | 1 | Filter Saturator Drive | 0.00dB … 60.00dB | raw = 1.3333·v |
+| 13025 | 20 | 2 | Drive Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13027 | 22 | 1 | Filter Out Level | -12.000 … +12.000 | raw = 2.6667·v +64 |
 
-### Amp LFO block (payload 12563..12573)
-- `12563` amp_lfo_wave (enum)
-- `12565` amp_lfo_speed (u16le, default 208)
+### Modifier
 
-### OSC1/OSC2/OSC3 fields (per OSC)
+| Abs (part 1) | Rel | B | Parameter | Display | Encoding |
+|---:|---|---|---|---|---|
+| 13116 | 651 | 1 | Modifier Wave Folder | 0 … 255 | raw = v |
+| 13118 | 653 | 2 | Wave Folder Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13120 | 655 | 1 | Wave Folder EG Depth | -127 … +127 | raw = v +128 |
+| 13122 | 657 | 1 | Wave Folder LFO Depth | -127 … +127 | raw = v +128 |
+| 13124 | 659 | 1 | Wave Folder Texture | 0 … 255 | raw = v |
+| 13126 | 661 | 1 | Modifier Wave Folder Type | Soft … Hard | 0=Soft, 1=Hard |
+| 13128 | 663 | 1 | Modifier EG Attack Time | 0 … 255 | raw = v |
+| 13130 | 665 | 1 | Modifier EG Decay Time | 0 … 255 | raw = v |
+| 13132 | 667 | 2 | Modifier EG Sustain Level | 0 … 511 | raw = v |
+| 13134 | 669 | 1 | Modifier EG Release Time | 0 … 255 | raw = v |
+| 13136 | 671 | 2 | Mod EG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13138 | 673 | 1 | Modifier LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 13140 | 675 | 2 | Modifier LFO Speed | 0 … 415 | raw = v |
+| 13142 | 677 | 1 | Modifier LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 13144 | 679 | 1 | Modifier LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 13146 | 681 | 1 | Modifier LFO Delay Time | 0 … 127 | raw = v |
+| 13148 | 683 | 1 | Modifier LFO Fade In Time | 0 … 214 | raw = v |
 
-OSC1 base = audit abs 12626, OSC2 = 12751, OSC3 = 12876. Stride ~125 bytes per OSC. Selected fields:
-
-| Field | OSC1 abs | OSC2 abs | OSC3 abs |
-|---|---:|---:|---:|
-| waveform | 12626 | 12751 | 12876 |
-| octave | 12628 | 12753 | 12878 |
-| pitch_lo (u16le) | 12630 | — | 12881 |
-| peg_depth_marker | 12633 | — | 12883 |
-| pitch_lfo_marker | 12637 | — | — |
-| sync_pitch | 12638 | 12763 | — |
-| pulse_width_vel | 12648 | — | — |
-| shaper | 12654 | 12779 | — |
-| ring_level_vel | 12668 | — | — |
-| connect | 12670 | — | — |
-| pulse_width | — | 12771 | 12896 |
-
-### Filter 1 (payload 13005..13027)
-- `13005` filter1_type (enum, default 1 = LPF12)
-- `13007` filter1_cutoff_lo / `13008` filter1_cutoff_hi (u16le, default 1023)
-- `13009` filter1_cutoff_vel
-- `13011` filter1_feg_depth_lo (u16le)
-- `13013` filter1_feg_depth_vel
-- `13015` filter1_lfo_depth_lo (u16le)
-- `13017` filter1_cutoff_key
-- `13019` filter1_resonance, `13021` filter1_resonance_vel
-- `13023` filter1_drive, `13025` filter1_drive_vel
-- `13027` filter1_out_level (c64, default 64)
-
-### Filter 2 (payload 13082..13104)
-- `13081` (pad/marker, default 30) — [INTERN]
-- `13082` filter2_type (enum, default 5 = HPF24)
-- `13084` filter2_cutoff_lo / `13085` filter2_cutoff_hi (u16le)
-- `13086` filter2_cutoff_vel
-- `13088` filter2_feg_depth_lo (u16le)
-- `13090` filter2_feg_depth_vel
-- `13092` filter2_lfo_depth_lo (u16le)
-- `13094` filter2_cutoff_key
-- `13096` filter2_resonance, `13098` filter2_resonance_vel
-- `13100` filter2_drive, `13102` filter2_drive_vel
-- `13104` filter2_out_level
-
-### Wave Folder + Modifier LFO (payload 13116..13148)
-
-UI: [PART] Modifier tab with three sub-pages (Folder, EG, LFO). The Modifier tab has **only one** "LFO Depth" knob (abs 13122) — no separate byte for "Wave Folder LFO Depth".
-
-- `13116` wavefolder_amount (u8, default 0)
-- `13118` wavefolder_vel (u8, default 0)
-- `13120` wavefolder_eg_depth
-- `13122` modlfo_depth (u8 c128, default 128)
-- `13124` wavefolder_texture
-- `13126` wavefolder_type (enum, default 1 = Hard)
-
-### Modifier EG (payload 13128..13134)
-- `13128` modeg_attack, `13130` modeg_decay, `13132` modeg_sustain, `13134` modeg_release
-
-### Modifier LFO (payload 13138..13148)
-- `13138` modlfo_wave (enum, default 2 = Triangle)
-- `13140` modlfo_speed_lo (u16le, default 208)
-- `13146` modlfo_delay
-- `13148` modlfo_fadein
-
-### UI control redundancy in AN-X
-
-AN-X exposes AEG in two separate UI controls with different encodings:
-
-| UI location | Address | Encoding |
-|---|---|---|
-| Part Settings > AEG Offset | Part Common rel +144..+150 | c64 (offset added) |
-| Filter/Amp > AMP > AEG | engine-pool 12549..12555 | direct (absolute value) |
-
-Both exist in parallel. An editor must expose both.
+The Part Common AEG offsets (6849–6855, raw = v + 64) and the AN-X Amplitude EG (12553–12561) are separate controls.
 
 ---
 
@@ -927,3 +759,5 @@ EC-sensitive hash bytes (when Element Count changes):
 
 For Drum-specific testing, also filter:
 `{filoffset 680-720, filoffset 7380-7400}` (DPFM sub-blob header noise)
+
+The serializer (`diff_dpfm()`) ignores the blob offsets in `NOISE`: 23, 24, 51, 387, 698, 699, 6723–6725, 7399, 7400 (save counters and the part-name hash). The lists above are the wider sets used for manual analysis.

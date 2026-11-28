@@ -9,8 +9,9 @@
 
 - **Soundmondo source**: Yamaha bulk block address plus byte offset inside that block, e.g. `3p 00 00 00 +0x0C`.
 - **Y2L blob**: offset inside the DPFM Performance blob.
-- **Part rel**: offset relative to Part Common start (`Part 1` starts at blob `6708` in the mapped modern layout).
-- **Engine rel**: offset relative to the relevant engine body.
+- **Part rel**: offset i Part Common; Part N börjar på blob `6701 + (N-1)*5765`.
+- **Engine rel** (avsnitt 6): offset från motorblockets start + 6 (= ESP-rel + 1).
+- **ESP-rel** (avsnitt 7–9): offset från motorblockets start + 5, som i `docs/ESP_ENGINE_REFERENCE_sv.md`.
 - **Element/Operator/Key rel**: offset relative to a repeated engine record; base + stride formulas are shown.
 - **File abs**: evidence-only coordinate for one exact test container. Never hard-code it in production.
 
@@ -144,8 +145,8 @@ Array base in the clean single-Performance evidence blob: **8220 (`0x201C`)**, s
 
 | Parameter | Part-relative | Blob evidence | File evidence | Verified values | Status |
 | --- | --- | --- | --- | --- | --- |
-| Insertion A Side Chain Source | Part rel `+263` | test blob rel `6971` | file abs `0x1DEA` | 127=Off; 0=Part1; 1=Part2 | ESP_VERIFIED |
-| Insertion B Side Chain Source | Part rel `+265` | test blob rel `6973` | file abs `0x1DEC` | 127=Off; 0=Part1; 1=Part2 | ESP_VERIFIED |
+| Insertion A Side Chain Source | Part rel `+270` | test blob rel `6971` | file abs `0x1DEA` | 127=Off; 0=Part1; 1=Part2 | ESP_VERIFIED |
+| Insertion B Side Chain Source | Part rel `+272` | test blob rel `6973` | file abs `0x1DEC` | 127=Off; 0=Part1; 1=Part2 | ESP_VERIFIED |
 
 Övriga råa sidechain-koder måste bevaras tills de klassificerats; anta inte att varje kod är ett Part-nummer.
 
@@ -153,127 +154,134 @@ Array base in the clean single-Performance evidence blob: **8220 (`0x201C`)**, s
 
 ## 5. AWM2 modern Y2L Element-map
 
-Target formula: `ElementN base = 12469 + (N-1)*313` for the mapped Part-1 modern blob coordinate system.
+Element n:s data = AWM2-blockets start + 9 + (n-1)*313; för part 1 i en enparts-performance `E(n) = 12469 + (n-1)*313`. Delblock 2–5 innehåller u16 LE-fält (offset = låg byte; skriv hög byte som 0 utom för waveform, cutoff och HPF). Status: `ESP_VERIFIED` = hörbar effekt uppmätt i ESP, `ESP_RANGE` = intervall bekräftat av ESP, `ESP_OFFSET` = offset känd utan hörbar bekräftelse. Källa: `docs/ESP_ENGINE_REFERENCE_sv.md` §8.
 
-| Parameter | Target formula | E1 coordinate | Status |
-| --- | --- | --- | --- |
-| enable | `E(n) = 12469 + (n-1)*313 + 0` | E1 `12469` / rel `+0` | Editor v5.6 / mapped target |
-| keyondly_sync | `E(n) = 12469 + (n-1)*313 + 1` | E1 `12470` / rel `+1` | Editor v5.6 / mapped target |
-| aeg_half_damper | `E(n) = 12469 + (n-1)*313 + 2` | E1 `12471` / rel `+2` | Editor v5.6 / mapped target |
-| extended_lfo | `E(n) = 12469 + (n-1)*313 + 6` | E1 `12475` / rel `+6` | Editor v5.6 / mapped target |
-| elem_group | `E(n) = 12469 + (n-1)*313 + 49` | E1 `12518` / rel `+49` | Editor v5.6 / mapped target |
-| waveform_lo | `E(n) = 12469 + (n-1)*313 + 51` | E1 `12520` / rel `+51` | Editor v5.6 / mapped target |
-| pan | `E(n) = 12469 + (n-1)*313 + 59` | E1 `12528` / rel `+59` | Editor v5.6 / mapped target |
-| aeg_random_pan | `E(n) = 12469 + (n-1)*313 + 61` | E1 `12530` / rel `+61` | Editor v5.6 / mapped target |
-| aeg_alternate_pan | `E(n) = 12469 + (n-1)*313 + 63` | E1 `12532` / rel `+63` | Editor v5.6 / mapped target |
-| aeg_scaling_pan | `E(n) = 12469 + (n-1)*313 + 65` | E1 `12534` / rel `+65` | Editor v5.6 / mapped target |
-| xa_control | `E(n) = 12469 + (n-1)*313 + 67` | E1 `12536` / rel `+67` | Editor v5.6 / mapped target |
-| note_limit_low | `E(n) = 12469 + (n-1)*313 + 69` | E1 `12538` / rel `+69` | Editor v5.6 / mapped target |
-| note_limit_high | `E(n) = 12469 + (n-1)*313 + 71` | E1 `12540` / rel `+71` | Editor v5.6 / mapped target |
-| vel_limit_low | `E(n) = 12469 + (n-1)*313 + 73` | E1 `12542` / rel `+73` | Editor v5.6 / mapped target |
-| vel_limit_high | `E(n) = 12469 + (n-1)*313 + 75` | E1 `12544` / rel `+75` | Editor v5.6 / mapped target |
-| vel_xfade | `E(n) = 12469 + (n-1)*313 + 77` | E1 `12546` / rel `+77` | Editor v5.6 / mapped target |
-| delay_length | `E(n) = 12469 + (n-1)*313 + 79` | E1 `12548` / rel `+79` | Editor v5.6 / mapped target |
-| elem_connect | `E(n) = 12469 + (n-1)*313 + 81` | E1 `12550` / rel `+81` | Editor v5.6 / mapped target |
-| keyondly_sync_delay | `E(n) = 12469 + (n-1)*313 + 85` | E1 `12554` / rel `+85` | Editor v5.6 / mapped target |
-| level | `E(n) = 12469 + (n-1)*313 + 91` | E1 `12560` / rel `+91` | Editor v5.6 / mapped target |
-| amp_level_vel | `E(n) = 12469 + (n-1)*313 + 93` | E1 `12562` / rel `+93` | Editor v5.6 / mapped target |
-| aeg_offset | `E(n) = 12469 + (n-1)*313 + 95` | E1 `12564` / rel `+95` | Editor v5.6 / mapped target |
-| amp_level_curve | `E(n) = 12469 + (n-1)*313 + 97` | E1 `12566` / rel `+97` | Editor v5.6 / mapped target |
-| aeg_attack | `E(n) = 12469 + (n-1)*313 + 99` | E1 `12568` / rel `+99` | Editor v5.6 / mapped target |
-| aeg_decay1 | `E(n) = 12469 + (n-1)*313 + 101` | E1 `12570` / rel `+101` | Editor v5.6 / mapped target |
-| aeg_decay2 | `E(n) = 12469 + (n-1)*313 + 103` | E1 `12572` / rel `+103` | Editor v5.6 / mapped target |
-| aeg_half_damper_time | `E(n) = 12469 + (n-1)*313 + 105` | E1 `12574` / rel `+105` | Editor v5.6 / mapped target |
-| aeg_release | `E(n) = 12469 + (n-1)*313 + 107` | E1 `12576` / rel `+107` | Editor v5.6 / mapped target |
-| aeg_initial_level | `E(n) = 12469 + (n-1)*313 + 109` | E1 `12578` / rel `+109` | Editor v5.6 / mapped target |
-| aeg_attack_level | `E(n) = 12469 + (n-1)*313 + 111` | E1 `12580` / rel `+111` | Editor v5.6 / mapped target |
-| aeg_decay1_level | `E(n) = 12469 + (n-1)*313 + 113` | E1 `12582` / rel `+113` | Editor v5.6 / mapped target |
-| aeg_decay2_level | `E(n) = 12469 + (n-1)*313 + 115` | E1 `12584` / rel `+115` | Editor v5.6 / mapped target |
-| amp_segment_decay | `E(n) = 12469 + (n-1)*313 + 117` | E1 `12586` / rel `+117` | Editor v5.6 / mapped target |
-| amp_time_vel | `E(n) = 12469 + (n-1)*313 + 119` | E1 `12588` / rel `+119` | Editor v5.6 / mapped target |
-| amp_time_key | `E(n) = 12469 + (n-1)*313 + 121` | E1 `12590` / rel `+121` | Editor v5.6 / mapped target |
-| amp_scaling_center_key | `E(n) = 12469 + (n-1)*313 + 123` | E1 `12592` / rel `+123` | Editor v5.6 / mapped target |
-| amp_scaling_bp1 | `E(n) = 12469 + (n-1)*313 + 125` | E1 `12594` / rel `+125` | Editor v5.6 / mapped target |
-| amp_scaling_bp2 | `E(n) = 12469 + (n-1)*313 + 127` | E1 `12596` / rel `+127` | Editor v5.6 / mapped target |
-| amp_scaling_bp3 | `E(n) = 12469 + (n-1)*313 + 129` | E1 `12598` / rel `+129` | Editor v5.6 / mapped target |
-| amp_scaling_bp4 | `E(n) = 12469 + (n-1)*313 + 131` | E1 `12600` / rel `+131` | Editor v5.6 / mapped target |
-| amp_scaling_offset1 | `E(n) = 12469 + (n-1)*313 + 133` | E1 `12602` / rel `+133` | Editor v5.6 / mapped target |
-| amp_scaling_offset2 | `E(n) = 12469 + (n-1)*313 + 135` | E1 `12604` / rel `+135` | Editor v5.6 / mapped target |
-| amp_scaling_offset3 | `E(n) = 12469 + (n-1)*313 + 137` | E1 `12606` / rel `+137` | Editor v5.6 / mapped target |
-| amp_scaling_offset4 | `E(n) = 12469 + (n-1)*313 + 139` | E1 `12608` / rel `+139` | Editor v5.6 / mapped target |
-| level_key | `E(n) = 12469 + (n-1)*313 + 141` | E1 `12610` / rel `+141` | Editor v5.6 / mapped target |
-| amp_release_adj | `E(n) = 12469 + (n-1)*313 + 143` | E1 `12612` / rel `+143` | Editor v5.6 / mapped target |
-| coarse_tune | `E(n) = 12469 + (n-1)*313 + 149` | E1 `12618` / rel `+149` | Editor v5.6 / mapped target |
-| fine_tune | `E(n) = 12469 + (n-1)*313 + 151` | E1 `12620` / rel `+151` | Editor v5.6 / mapped target |
-| pitch_vel | `E(n) = 12469 + (n-1)*313 + 153` | E1 `12622` / rel `+153` | Editor v5.6 / mapped target |
-| pitch_random | `E(n) = 12469 + (n-1)*313 + 155` | E1 `12624` / rel `+155` | Editor v5.6 / mapped target |
-| pitch_key | `E(n) = 12469 + (n-1)*313 + 157` | E1 `12626` / rel `+157` | Editor v5.6 / mapped target |
-| peg_center_key | `E(n) = 12469 + (n-1)*313 + 159` | E1 `12628` / rel `+159` | Editor v5.6 / mapped target |
-| fine_key | `E(n) = 12469 + (n-1)*313 + 161` | E1 `12630` / rel `+161` | Editor v5.6 / mapped target |
-| peg_hold_time | `E(n) = 12469 + (n-1)*313 + 163` | E1 `12632` / rel `+163` | Editor v5.6 / mapped target |
-| peg_signature | `E(n) = 12469 + (n-1)*313 + 169` | E1 `12638` / rel `+169` | Editor v5.6 / mapped target |
-| peg_level_hold | `E(n) = 12469 + (n-1)*313 + 173` | E1 `12642` / rel `+173` | Editor v5.6 / mapped target |
-| peg_level_attack | `E(n) = 12469 + (n-1)*313 + 175` | E1 `12644` / rel `+175` | Editor v5.6 / mapped target |
-| peg_level_decay1 | `E(n) = 12469 + (n-1)*313 + 177` | E1 `12646` / rel `+177` | Editor v5.6 / mapped target |
-| peg_level_decay2 | `E(n) = 12469 + (n-1)*313 + 179` | E1 `12648` / rel `+179` | Editor v5.6 / mapped target |
-| peg_level_release | `E(n) = 12469 + (n-1)*313 + 181` | E1 `12650` / rel `+181` | Editor v5.6 / mapped target |
-| peg_segment | `E(n) = 12469 + (n-1)*313 + 185` | E1 `12654` / rel `+185` | Editor v5.6 / mapped target |
-| peg_time_vel | `E(n) = 12469 + (n-1)*313 + 187` | E1 `12656` / rel `+187` | Editor v5.6 / mapped target |
-| peg_depth_vel | `E(n) = 12469 + (n-1)*313 + 189` | E1 `12658` / rel `+189` | Editor v5.6 / mapped target |
-| peg_curve | `E(n) = 12469 + (n-1)*313 + 191` | E1 `12660` / rel `+191` | Editor v5.6 / mapped target |
-| peg_time_key | `E(n) = 12469 + (n-1)*313 + 193` | E1 `12662` / rel `+193` | Editor v5.6 / mapped target |
-| filter_type | `E(n) = 12469 + (n-1)*313 + 201` | E1 `12670` / rel `+201` | Editor v5.6 / mapped target |
-| filter_cutoff_lo | `E(n) = 12469 + (n-1)*313 + 203` | E1 `12672` / rel `+203` | Editor v5.6 / mapped target |
-| filter_cutoff_vel | `E(n) = 12469 + (n-1)*313 + 205` | E1 `12674` / rel `+205` | Editor v5.6 / mapped target |
-| filter_resonance | `E(n) = 12469 + (n-1)*313 + 207` | E1 `12676` / rel `+207` | Editor v5.6 / mapped target |
-| filter_resonance_vel | `E(n) = 12469 + (n-1)*313 + 209` | E1 `12678` / rel `+209` | Editor v5.6 / mapped target |
-| hpf_cutoff_lo | `E(n) = 12469 + (n-1)*313 + 211` | E1 `12680` / rel `+211` | Editor v5.6 / mapped target |
-| filter_distance | `E(n) = 12469 + (n-1)*313 + 213` | E1 `12682` / rel `+213` | Editor v5.6 / mapped target |
-| filter_gain | `E(n) = 12469 + (n-1)*313 + 215` | E1 `12684` / rel `+215` | Editor v5.6 / mapped target |
-| filter_time_attack | `E(n) = 12469 + (n-1)*313 + 219` | E1 `12688` / rel `+219` | Editor v5.6 / mapped target |
-| filter_time_decay1 | `E(n) = 12469 + (n-1)*313 + 221` | E1 `12690` / rel `+221` | Editor v5.6 / mapped target |
-| filter_time_decay2 | `E(n) = 12469 + (n-1)*313 + 223` | E1 `12692` / rel `+223` | Editor v5.6 / mapped target |
-| filter_time_release | `E(n) = 12469 + (n-1)*313 + 225` | E1 `12694` / rel `+225` | Editor v5.6 / mapped target |
-| filter_level_hold | `E(n) = 12469 + (n-1)*313 + 227` | E1 `12696` / rel `+227` | Editor v5.6 / mapped target |
-| filter_level_attack | `E(n) = 12469 + (n-1)*313 + 229` | E1 `12698` / rel `+229` | Editor v5.6 / mapped target |
-| filter_level_decay1 | `E(n) = 12469 + (n-1)*313 + 231` | E1 `12700` / rel `+231` | Editor v5.6 / mapped target |
-| filter_level_decay2 | `E(n) = 12469 + (n-1)*313 + 233` | E1 `12702` / rel `+233` | Editor v5.6 / mapped target |
-| filter_level_release | `E(n) = 12469 + (n-1)*313 + 235` | E1 `12704` / rel `+235` | Editor v5.6 / mapped target |
-| filter_feg_depth | `E(n) = 12469 + (n-1)*313 + 237` | E1 `12706` / rel `+237` | Editor v5.6 / mapped target |
-| filter_segment | `E(n) = 12469 + (n-1)*313 + 239` | E1 `12708` / rel `+239` | Editor v5.6 / mapped target |
-| filter_time_vel | `E(n) = 12469 + (n-1)*313 + 241` | E1 `12710` / rel `+241` | Editor v5.6 / mapped target |
-| feg_depth_vel | `E(n) = 12469 + (n-1)*313 + 243` | E1 `12712` / rel `+243` | Editor v5.6 / mapped target |
-| filter_curve | `E(n) = 12469 + (n-1)*313 + 245` | E1 `12714` / rel `+245` | Editor v5.6 / mapped target |
-| filter_time_key | `E(n) = 12469 + (n-1)*313 + 247` | E1 `12716` / rel `+247` | Editor v5.6 / mapped target |
-| filter_scaling_center_key | `E(n) = 12469 + (n-1)*313 + 249` | E1 `12718` / rel `+249` | Editor v5.6 / mapped target |
-| filter_scaling_bp1 | `E(n) = 12469 + (n-1)*313 + 251` | E1 `12720` / rel `+251` | Editor v5.6 / mapped target |
-| filter_scaling_bp2 | `E(n) = 12469 + (n-1)*313 + 253` | E1 `12722` / rel `+253` | Editor v5.6 / mapped target |
-| filter_scaling_bp3 | `E(n) = 12469 + (n-1)*313 + 255` | E1 `12724` / rel `+255` | Editor v5.6 / mapped target |
-| filter_scaling_bp4 | `E(n) = 12469 + (n-1)*313 + 257` | E1 `12726` / rel `+257` | Editor v5.6 / mapped target |
-| filter_scaling_cutoff_offset1 | `E(n) = 12469 + (n-1)*313 + 259` | E1 `12728` / rel `+259` | Editor v5.6 / mapped target |
-| filter_scaling_cutoff_offset2 | `E(n) = 12469 + (n-1)*313 + 261` | E1 `12730` / rel `+261` | Editor v5.6 / mapped target |
-| filter_scaling_cutoff_offset3 | `E(n) = 12469 + (n-1)*313 + 263` | E1 `12732` / rel `+263` | Editor v5.6 / mapped target |
-| filter_scaling_cutoff_offset4 | `E(n) = 12469 + (n-1)*313 + 265` | E1 `12734` / rel `+265` | Editor v5.6 / mapped target |
-| hpf_cutoff_key | `E(n) = 12469 + (n-1)*313 + 269` | E1 `12738` / rel `+269` | Editor v5.6 / mapped target |
-| eq_type | `E(n) = 12469 + (n-1)*313 + 271` | E1 `12740` / rel `+271` | Editor v5.6 / mapped target |
-| eq_q_or_resonance | `E(n) = 12469 + (n-1)*313 + 273` | E1 `12742` / rel `+273` | Editor v5.6 / mapped target |
-| eq_low_freq | `E(n) = 12469 + (n-1)*313 + 275` | E1 `12744` / rel `+275` | Editor v5.6 / mapped target |
-| eq_low_gain | `E(n) = 12469 + (n-1)*313 + 277` | E1 `12746` / rel `+277` | Editor v5.6 / mapped target |
-| eq_high_freq | `E(n) = 12469 + (n-1)*313 + 279` | E1 `12748` / rel `+279` | Editor v5.6 / mapped target |
-| eq_high_gain | `E(n) = 12469 + (n-1)*313 + 281` | E1 `12750` / rel `+281` | Editor v5.6 / mapped target |
-| lfo_wave | `E(n) = 12469 + (n-1)*313 + 283` | E1 `12752` / rel `+283` | Editor v5.6 / mapped target |
-| lfo_keyonreset | `E(n) = 12469 + (n-1)*313 + 285` | E1 `12754` / rel `+285` | Editor v5.6 / mapped target |
-| lfo_delay | `E(n) = 12469 + (n-1)*313 + 287` | E1 `12756` / rel `+287` | Editor v5.6 / mapped target |
-| lfo_speed_legacy | `E(n) = 12469 + (n-1)*313 + 289` | E1 `12758` / rel `+289` | Editor v5.6 / mapped target |
-| lfo_amp_mod_depth | `E(n) = 12469 + (n-1)*313 + 291` | E1 `12760` / rel `+291` | Editor v5.6 / mapped target |
-| lfo_pitch_mod_depth | `E(n) = 12469 + (n-1)*313 + 293` | E1 `12762` / rel `+293` | Editor v5.6 / mapped target |
-| lfo_filter_mod_depth | `E(n) = 12469 + (n-1)*313 + 295` | E1 `12764` / rel `+295` | Editor v5.6 / mapped target |
-| lfo_fade_in | `E(n) = 12469 + (n-1)*313 + 297` | E1 `12766` / rel `+297` | Editor v5.6 / mapped target |
-| element_lfo_phase_offset | `E(n) = 12469 + (n-1)*313 + 299` | E1 `12768` / rel `+299` | Editor v5.6 / mapped target |
-| element_lfo_dest1_depth | `E(n) = 12469 + (n-1)*313 + 301` | E1 `12770` / rel `+301` | Editor v5.6 / mapped target |
-| element_lfo_dest2_depth | `E(n) = 12469 + (n-1)*313 + 303` | E1 `12772` / rel `+303` | Editor v5.6 / mapped target |
-| element_lfo_dest3_depth | `E(n) = 12469 + (n-1)*313 + 305` | E1 `12774` / rel `+305` | Editor v5.6 / mapped target |
-| lfo_speed_extended | `E(n) = 12469 + (n-1)*313 + 307` | E1 `12776` / rel `+307` | Editor v5.6 / mapped target |
+| Parameter | Target-formel | E1-koordinat | Kodning / intervall | Status |
+| --- | --- | --- | --- | --- |
+| element_switch | `E(n) = 12469 + (n-1)*313 + 0` | E1 `12469` / rel `+0` | 0/1 | ESP_VERIFIED |
+| key_on_delay_tempo_sync | `E(n) = 12469 + (n-1)*313 + 1` | E1 `12470` / rel `+1` | 0/1 | ESP_VERIFIED |
+| half_damper_switch | `E(n) = 12469 + (n-1)*313 + 2` | E1 `12471` / rel `+2` | 0/1 | ESP_OFFSET |
+| extended_lfo_switch | `E(n) = 12469 + (n-1)*313 + 6` | E1 `12475` / rel `+6` | 0/1 | ESP_OFFSET |
+| element_group | `E(n) = 12469 + (n-1)*313 + 49` | E1 `12518` / rel `+49` | 0–7 | ESP_RANGE |
+| waveform_number | `E(n) = 12469 + (n-1)*313 + 51` | E1 `12520` / rel `+51` | u16, high byte 0–29 | ESP_VERIFIED |
+| pan | `E(n) = 12469 + (n-1)*313 + 59` | E1 `12528` / rel `+59` | raw = v + 64 | ESP_VERIFIED |
+| random_pan | `E(n) = 12469 + (n-1)*313 + 61` | E1 `12530` / rel `+61` | 0–127 | ESP_OFFSET |
+| alternate_pan | `E(n) = 12469 + (n-1)*313 + 63` | E1 `12532` / rel `+63` | raw = v + 64 | ESP_VERIFIED |
+| scaling_pan | `E(n) = 12469 + (n-1)*313 + 65` | E1 `12534` / rel `+65` | raw = v + 64 | ESP_VERIFIED |
+| xa_control | `E(n) = 12469 + (n-1)*313 + 67` | E1 `12536` / rel `+67` | 0–7 | ESP_VERIFIED |
+| note_limit_low | `E(n) = 12469 + (n-1)*313 + 69` | E1 `12538` / rel `+69` | note 0–127 | ESP_VERIFIED |
+| note_limit_high | `E(n) = 12469 + (n-1)*313 + 71` | E1 `12540` / rel `+71` | note 0–127 | ESP_VERIFIED |
+| velocity_limit_low | `E(n) = 12469 + (n-1)*313 + 73` | E1 `12542` / rel `+73` | 1–127 | ESP_VERIFIED |
+| velocity_limit_high | `E(n) = 12469 + (n-1)*313 + 75` | E1 `12544` / rel `+75` | 1–127 | ESP_VERIFIED |
+| velocity_cross_fade | `E(n) = 12469 + (n-1)*313 + 77` | E1 `12546` / rel `+77` | 0–127 | ESP_OFFSET |
+| key_on_delay_time_length | `E(n) = 12469 + (n-1)*313 + 79` | E1 `12548` / rel `+79` | 0–127 | ESP_VERIFIED |
+| element_connect | `E(n) = 12469 + (n-1)*313 + 81` | E1 `12550` / rel `+81` | 0 Thru, 1 InsA, 2 InsB | ESP_RANGE |
+| key_on_delay_note_length | `E(n) = 12469 + (n-1)*313 + 85` | E1 `12554` / rel `+85` | 5–21 | ESP_RANGE |
+| element_level | `E(n) = 12469 + (n-1)*313 + 91` | E1 `12560` / rel `+91` | 0–127 | ESP_VERIFIED |
+| level_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 93` | E1 `12562` / rel `+93` | raw = v + 64 | ESP_VERIFIED |
+| aeg_offset | `E(n) = 12469 + (n-1)*313 + 95` | E1 `12564` / rel `+95` |  | ESP_OFFSET |
+| level_velocity_curve | `E(n) = 12469 + (n-1)*313 + 97` | E1 `12566` / rel `+97` | 0–4 | ESP_RANGE |
+| aeg_attack_time | `E(n) = 12469 + (n-1)*313 + 99` | E1 `12568` / rel `+99` | 0–127 | ESP_VERIFIED |
+| aeg_decay_1_time | `E(n) = 12469 + (n-1)*313 + 101` | E1 `12570` / rel `+101` | 0–127 | ESP_VERIFIED |
+| aeg_decay_2_time | `E(n) = 12469 + (n-1)*313 + 103` | E1 `12572` / rel `+103` | 0–127 | ESP_VERIFIED |
+| aeg_half_damper_time | `E(n) = 12469 + (n-1)*313 + 105` | E1 `12574` / rel `+105` | 0–127 | ESP_OFFSET |
+| aeg_release_time | `E(n) = 12469 + (n-1)*313 + 107` | E1 `12576` / rel `+107` | 0–127 | ESP_VERIFIED |
+| aeg_initial_level | `E(n) = 12469 + (n-1)*313 + 109` | E1 `12578` / rel `+109` | 0–127 | ESP_VERIFIED |
+| aeg_attack_level | `E(n) = 12469 + (n-1)*313 + 111` | E1 `12580` / rel `+111` | 0–127 | ESP_VERIFIED |
+| aeg_decay_1_level | `E(n) = 12469 + (n-1)*313 + 113` | E1 `12582` / rel `+113` | 0–127 | ESP_VERIFIED |
+| aeg_decay_2_level | `E(n) = 12469 + (n-1)*313 + 115` | E1 `12584` / rel `+115` | 0–127 | ESP_VERIFIED |
+| aeg_time_velocity_segment | `E(n) = 12469 + (n-1)*313 + 117` | E1 `12586` / rel `+117` | 0–4 | ESP_RANGE |
+| aeg_time_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 119` | E1 `12588` / rel `+119` | raw = v + 64 | ESP_VERIFIED |
+| aeg_time_key_follow | `E(n) = 12469 + (n-1)*313 + 121` | E1 `12590` / rel `+121` | raw = v + 64 | ESP_VERIFIED |
+| amp_scaling_center_key | `E(n) = 12469 + (n-1)*313 + 123` | E1 `12592` / rel `+123` | note | ESP_OFFSET |
+| amp_scaling_break_point_1 | `E(n) = 12469 + (n-1)*313 + 125` | E1 `12594` / rel `+125` | note | ESP_OFFSET |
+| amp_scaling_break_point_2 | `E(n) = 12469 + (n-1)*313 + 127` | E1 `12596` / rel `+127` | note | ESP_VERIFIED |
+| amp_scaling_break_point_3 | `E(n) = 12469 + (n-1)*313 + 129` | E1 `12598` / rel `+129` | note | ESP_OFFSET |
+| amp_scaling_break_point_4 | `E(n) = 12469 + (n-1)*313 + 131` | E1 `12600` / rel `+131` | note | ESP_OFFSET |
+| amp_scaling_offset_1 | `E(n) = 12469 + (n-1)*313 + 133` | E1 `12602` / rel `+133` | raw = v + 128 | ESP_OFFSET |
+| amp_scaling_offset_2 | `E(n) = 12469 + (n-1)*313 + 135` | E1 `12604` / rel `+135` | raw = v + 128 | ESP_OFFSET |
+| amp_scaling_offset_3 | `E(n) = 12469 + (n-1)*313 + 137` | E1 `12606` / rel `+137` | raw = v + 128 | ESP_VERIFIED |
+| amp_scaling_offset_4 | `E(n) = 12469 + (n-1)*313 + 139` | E1 `12608` / rel `+139` | raw = v + 128 | ESP_VERIFIED |
+| level_key_follow | `E(n) = 12469 + (n-1)*313 + 141` | E1 `12610` / rel `+141` | raw = v + 64 | ESP_VERIFIED |
+| aeg_release_adjustment | `E(n) = 12469 + (n-1)*313 + 143` | E1 `12612` / rel `+143` | raw = v + 64 | ESP_OFFSET |
+| coarse_tune | `E(n) = 12469 + (n-1)*313 + 149` | E1 `12618` / rel `+149` | raw = v + 64, 16–112 (±48) | ESP_VERIFIED |
+| fine_tune | `E(n) = 12469 + (n-1)*313 + 151` | E1 `12620` / rel `+151` | raw = v + 64 | ESP_VERIFIED |
+| pitch_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 153` | E1 `12622` / rel `+153` | raw = v + 64 | ESP_VERIFIED |
+| random_pitch_depth | `E(n) = 12469 + (n-1)*313 + 155` | E1 `12624` / rel `+155` | 0–127 | ESP_VERIFIED |
+| pitch_key_follow | `E(n) = 12469 + (n-1)*313 + 157` | E1 `12626` / rel `+157` | raw 64 = 0 % | ESP_VERIFIED |
+| pitch_key_follow_center_key | `E(n) = 12469 + (n-1)*313 + 159` | E1 `12628` / rel `+159` | note | ESP_OFFSET |
+| fine_scaling_sensitivity | `E(n) = 12469 + (n-1)*313 + 161` | E1 `12630` / rel `+161` | raw = v + 64 | ESP_OFFSET |
+| peg_hold_time | `E(n) = 12469 + (n-1)*313 + 163` | E1 `12632` / rel `+163` | 0–127 | ESP_VERIFIED |
+| peg_attack_time | `E(n) = 12469 + (n-1)*313 + 165` | E1 `12634` / rel `+165` | 0–127 | ESP_VERIFIED |
+| peg_decay_1_time | `E(n) = 12469 + (n-1)*313 + 167` | E1 `12636` / rel `+167` | 0–127 | ESP_VERIFIED |
+| peg_decay_2_time | `E(n) = 12469 + (n-1)*313 + 169` | E1 `12638` / rel `+169` | 0–127 | ESP_VERIFIED |
+| peg_release_time | `E(n) = 12469 + (n-1)*313 + 171` | E1 `12640` / rel `+171` | 0–127 | ESP_OFFSET |
+| peg_hold_level | `E(n) = 12469 + (n-1)*313 + 173` | E1 `12642` / rel `+173` | raw = v + 128 | ESP_OFFSET |
+| peg_attack_level | `E(n) = 12469 + (n-1)*313 + 175` | E1 `12644` / rel `+175` | raw = v + 128 | ESP_VERIFIED |
+| peg_decay_1_level | `E(n) = 12469 + (n-1)*313 + 177` | E1 `12646` / rel `+177` | raw = v + 128 | ESP_VERIFIED |
+| peg_decay_2_level | `E(n) = 12469 + (n-1)*313 + 179` | E1 `12648` / rel `+179` | raw = v + 128 | ESP_VERIFIED |
+| peg_release_level | `E(n) = 12469 + (n-1)*313 + 181` | E1 `12650` / rel `+181` | raw = v + 128 | ESP_OFFSET |
+| peg_depth | `E(n) = 12469 + (n-1)*313 + 183` | E1 `12652` / rel `+183` | raw = v + 64 | ESP_VERIFIED |
+| peg_time_velocity_segment | `E(n) = 12469 + (n-1)*313 + 185` | E1 `12654` / rel `+185` | 0–4 | ESP_RANGE |
+| peg_time_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 187` | E1 `12656` / rel `+187` | raw = v + 64 | ESP_VERIFIED |
+| peg_depth_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 189` | E1 `12658` / rel `+189` | raw = v + 64 | ESP_VERIFIED |
+| peg_depth_velocity_curve | `E(n) = 12469 + (n-1)*313 + 191` | E1 `12660` / rel `+191` | 0–4 | ESP_VERIFIED |
+| peg_time_key_follow | `E(n) = 12469 + (n-1)*313 + 193` | E1 `12662` / rel `+193` | raw = v + 64 | ESP_VERIFIED |
+| unnamed_field | `E(n) = 12469 + (n-1)*313 + 195` | E1 `12664` / rel `+195` | ESP saves ≥ 124 | ESP_OFFSET |
+| filter_type | `E(n) = 12469 + (n-1)*313 + 201` | E1 `12670` / rel `+201` | enum as FM-X Filter Type (0 LPF24D … 21 Thru) | ESP_VERIFIED |
+| filter_cutoff | `E(n) = 12469 + (n-1)*313 + 203` | E1 `12672` / rel `+203` | u16 0–1023 (high byte 0–3) | ESP_VERIFIED |
+| filter_cutoff_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 205` | E1 `12674` / rel `+205` | raw = v + 64 | ESP_VERIFIED |
+| filter_resonance | `E(n) = 12469 + (n-1)*313 + 207` | E1 `12676` / rel `+207` | 0–127 | ESP_VERIFIED |
+| filter_resonance_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 209` | E1 `12678` / rel `+209` | raw = v + 64 | ESP_VERIFIED |
+| hpf_cutoff | `E(n) = 12469 + (n-1)*313 + 211` | E1 `12680` / rel `+211` | u16 0–1023 (high byte 0–3) | ESP_VERIFIED |
+| filter_distance | `E(n) = 12469 + (n-1)*313 + 213` | E1 `12682` / rel `+213` | raw = v + 128 | ESP_OFFSET |
+| filter_gain | `E(n) = 12469 + (n-1)*313 + 215` | E1 `12684` / rel `+215` | u16, 0.375 dB/step, 230 ≈ 0 dB | ESP_VERIFIED |
+| feg_hold_time | `E(n) = 12469 + (n-1)*313 + 217` | E1 `12686` / rel `+217` | 0–127 | ESP_VERIFIED |
+| feg_attack_time | `E(n) = 12469 + (n-1)*313 + 219` | E1 `12688` / rel `+219` | 0–127 | ESP_VERIFIED |
+| feg_decay_1_time | `E(n) = 12469 + (n-1)*313 + 221` | E1 `12690` / rel `+221` | 0–127 | ESP_OFFSET |
+| feg_decay_2_time | `E(n) = 12469 + (n-1)*313 + 223` | E1 `12692` / rel `+223` | 0–127 | ESP_VERIFIED |
+| feg_release_time | `E(n) = 12469 + (n-1)*313 + 225` | E1 `12694` / rel `+225` | 0–127 | ESP_OFFSET |
+| feg_hold_level | `E(n) = 12469 + (n-1)*313 + 227` | E1 `12696` / rel `+227` | raw = v + 128 | ESP_OFFSET |
+| feg_attack_level | `E(n) = 12469 + (n-1)*313 + 229` | E1 `12698` / rel `+229` | raw = v + 128 | ESP_VERIFIED |
+| feg_decay_1_level | `E(n) = 12469 + (n-1)*313 + 231` | E1 `12700` / rel `+231` | raw = v + 128 | ESP_VERIFIED |
+| feg_decay_2_level | `E(n) = 12469 + (n-1)*313 + 233` | E1 `12702` / rel `+233` | raw = v + 128 | ESP_VERIFIED |
+| feg_release_level | `E(n) = 12469 + (n-1)*313 + 235` | E1 `12704` / rel `+235` | raw = v + 128 | ESP_OFFSET |
+| feg_depth | `E(n) = 12469 + (n-1)*313 + 237` | E1 `12706` / rel `+237` | raw = v + 64 | ESP_VERIFIED |
+| feg_time_velocity_segment | `E(n) = 12469 + (n-1)*313 + 239` | E1 `12708` / rel `+239` | 0–4 | ESP_RANGE |
+| feg_time_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 241` | E1 `12710` / rel `+241` | raw = v + 64 | ESP_VERIFIED |
+| feg_depth_velocity_sensitivity | `E(n) = 12469 + (n-1)*313 + 243` | E1 `12712` / rel `+243` | raw = v + 64 | ESP_VERIFIED |
+| feg_depth_velocity_curve | `E(n) = 12469 + (n-1)*313 + 245` | E1 `12714` / rel `+245` | 0–4 | ESP_RANGE |
+| feg_time_key_follow | `E(n) = 12469 + (n-1)*313 + 247` | E1 `12716` / rel `+247` | raw = v + 64 | ESP_VERIFIED |
+| filter_scaling_center_key | `E(n) = 12469 + (n-1)*313 + 249` | E1 `12718` / rel `+249` | note | ESP_OFFSET |
+| filter_scaling_break_point_1 | `E(n) = 12469 + (n-1)*313 + 251` | E1 `12720` / rel `+251` | note | ESP_OFFSET |
+| filter_scaling_break_point_2 | `E(n) = 12469 + (n-1)*313 + 253` | E1 `12722` / rel `+253` | note | ESP_VERIFIED |
+| filter_scaling_break_point_3 | `E(n) = 12469 + (n-1)*313 + 255` | E1 `12724` / rel `+255` | note | ESP_OFFSET |
+| filter_scaling_break_point_4 | `E(n) = 12469 + (n-1)*313 + 257` | E1 `12726` / rel `+257` | note | ESP_OFFSET |
+| filter_scaling_cutoff_offset_1 | `E(n) = 12469 + (n-1)*313 + 259` | E1 `12728` / rel `+259` | raw = v + 128 | ESP_OFFSET |
+| filter_scaling_cutoff_offset_2 | `E(n) = 12469 + (n-1)*313 + 261` | E1 `12730` / rel `+261` | raw = v + 128 | ESP_OFFSET |
+| filter_scaling_cutoff_offset_3 | `E(n) = 12469 + (n-1)*313 + 263` | E1 `12732` / rel `+263` | raw = v + 128 | ESP_VERIFIED |
+| filter_scaling_cutoff_offset_4 | `E(n) = 12469 + (n-1)*313 + 265` | E1 `12734` / rel `+265` | raw = v + 128 | ESP_VERIFIED |
+| filter_cutoff_key_follow | `E(n) = 12469 + (n-1)*313 + 267` | E1 `12736` / rel `+267` |  | ESP_VERIFIED |
+| hpf_cutoff_key_follow | `E(n) = 12469 + (n-1)*313 + 269` | E1 `12738` / rel `+269` | raw = v + 64 | ESP_VERIFIED |
+| element_eq_type | `E(n) = 12469 + (n-1)*313 + 271` | E1 `12740` / rel `+271` | 0–5 | ESP_VERIFIED |
+| element_eq_q | `E(n) = 12469 + (n-1)*313 + 273` | E1 `12742` / rel `+273` | 0–31 | ESP_RANGE |
+| element_eq_low_frequency | `E(n) = 12469 + (n-1)*313 + 275` | E1 `12744` / rel `+275` |  | ESP_VERIFIED |
+| element_eq_low_gain | `E(n) = 12469 + (n-1)*313 + 277` | E1 `12746` / rel `+277` | 32–96 (±12 dB, 2.667 raw/dB) | ESP_VERIFIED |
+| element_eq_high_frequency | `E(n) = 12469 + (n-1)*313 + 279` | E1 `12748` / rel `+279` | 131–241 | ESP_VERIFIED |
+| element_eq_high_gain | `E(n) = 12469 + (n-1)*313 + 281` | E1 `12750` / rel `+281` | 32–96 (±12 dB, 2.667 raw/dB) | ESP_VERIFIED |
+| element_lfo_wave | `E(n) = 12469 + (n-1)*313 + 283` | E1 `12752` / rel `+283` | 0 Saw, 1 Triangle, 2 Square | ESP_VERIFIED |
+| element_lfo_key_on_reset | `E(n) = 12469 + (n-1)*313 + 285` | E1 `12754` / rel `+285` | 0/1 | ESP_OFFSET |
+| element_lfo_delay | `E(n) = 12469 + (n-1)*313 + 287` | E1 `12756` / rel `+287` | 0–127 | ESP_VERIFIED |
+| element_lfo_speed_normal | `E(n) = 12469 + (n-1)*313 + 289` | E1 `12758` / rel `+289` | 0–63 | ESP_OFFSET |
+| element_lfo_amp_mod_depth | `E(n) = 12469 + (n-1)*313 + 291` | E1 `12760` / rel `+291` | 0–127 | ESP_VERIFIED |
+| element_lfo_pitch_mod_depth | `E(n) = 12469 + (n-1)*313 + 293` | E1 `12762` / rel `+293` | 0–127 | ESP_VERIFIED |
+| element_lfo_filter_mod_depth | `E(n) = 12469 + (n-1)*313 + 295` | E1 `12764` / rel `+295` | 0–127 | ESP_VERIFIED |
+| element_lfo_fade_in_time | `E(n) = 12469 + (n-1)*313 + 297` | E1 `12766` / rel `+297` | 0–127 | ESP_VERIFIED |
+| element_lfo_phase_offset | `E(n) = 12469 + (n-1)*313 + 299` | E1 `12768` / rel `+299` | 0–5 | ESP_RANGE |
+| element_lfo_destination_1_depth_ratio | `E(n) = 12469 + (n-1)*313 + 301` | E1 `12770` / rel `+301` | 0–127 | ESP_OFFSET |
+| element_lfo_destination_2_depth_ratio | `E(n) = 12469 + (n-1)*313 + 303` | E1 `12772` / rel `+303` | 0–127 | ESP_OFFSET |
+| element_lfo_destination_3_depth_ratio | `E(n) = 12469 + (n-1)*313 + 305` | E1 `12774` / rel `+305` | 0–127 | ESP_OFFSET |
+| element_lfo_speed_extended | `E(n) = 12469 + (n-1)*313 + 307` | E1 `12776` / rel `+307` | 0–127 | ESP_VERIFIED |
 
 ---
 
@@ -439,282 +447,291 @@ Detta avsnitt innehåller avsiktligt hela recovery coverage-matrisen i stället 
 
 ---
 
-## 7. FM-X target-hjälpkartor från aktuell editor
+## 7. FM-X target-map
 
-### Part/engine pre-operator fields
+ESP-rel 0 = FM-X-blockets start + 5 (blob `12465` för part 1 i en enparts-performance). Operator n:s data = ESP-rel 207 + (n-1)*123 (`OP(n) = 12672 + (n-1)*123`). Alla rader uppmätta i ESP (`docs/ESP_ENGINE_REFERENCE_sv.md` §7).
 
-| Parameter | Blob target | Engine relative | Status |
-| --- | --- | --- | --- |
-| peg_pitch_velocity | blob `12477` | FM-X engine rel `+11` | Editor v5.6 / mapped target |
-| peg_random_pitch | blob `12479` | FM-X engine rel `+13` | Editor v5.6 / mapped target |
-| peg_pitch_key | blob `12481` | FM-X engine rel `+15` | Editor v5.6 / mapped target |
-| peg_center_key | blob `12483` | FM-X engine rel `+17` | Editor v5.6 / mapped target |
-| peg_level_initial | blob `12485` | FM-X engine rel `+19` | Editor v5.6 / mapped target |
-| peg_level_attack | blob `12487` | FM-X engine rel `+21` | Editor v5.6 / mapped target |
-| peg_level_decay1 | blob `12489` | FM-X engine rel `+23` | Editor v5.6 / mapped target |
-| peg_level_decay2 | blob `12491` | FM-X engine rel `+25` | Editor v5.6 / mapped target |
-| peg_level_release | blob `12493` | FM-X engine rel `+27` | Editor v5.6 / mapped target |
-| peg_time_attack | blob `12495` | FM-X engine rel `+29` | Editor v5.6 / mapped target |
-| peg_time_decay1 | blob `12497` | FM-X engine rel `+31` | Editor v5.6 / mapped target |
-| peg_time_decay2 | blob `12499` | FM-X engine rel `+33` | Editor v5.6 / mapped target |
-| peg_time_release | blob `12501` | FM-X engine rel `+35` | Editor v5.6 / mapped target |
-| peg_depth_velocity | blob `12503` | FM-X engine rel `+37` | Editor v5.6 / mapped target |
-| peg_depth | blob `12505` | FM-X engine rel `+39` | Editor v5.6 / mapped target |
-| peg_time_key | blob `12507` | FM-X engine rel `+41` | Editor v5.6 / mapped target |
-| lfo_wave | blob `12509` | FM-X engine rel `+43` | Editor v5.6 / mapped target |
-| key_on_reset | blob `12517` | FM-X engine rel `+51` | Editor v5.6 / mapped target |
-| algo | blob `12525` | FM-X engine rel `+59` | Editor v5.6 / mapped target |
-| feedback | blob `12527` | FM-X engine rel `+61` | Editor v5.6 / mapped target |
-| second_lfo_extended | blob `12529` | FM-X engine rel `+63` | Editor v5.6 / mapped target |
-| second_lfo_wave_speed | blob `12531` | FM-X engine rel `+65` | Editor v5.6 / mapped target |
-| filter_type | blob `12547` | FM-X engine rel `+81` | Editor v5.6 / mapped target |
-| filter_cutoff_lo | blob `12549` | FM-X engine rel `+83` | Editor v5.6 / mapped target |
-| filter_cutoff_vel | blob `12551` | FM-X engine rel `+85` | Editor v5.6 / mapped target |
-| filter_resonance | blob `12553` | FM-X engine rel `+87` | Editor v5.6 / mapped target |
-| filter_resonance_vel | blob `12555` | FM-X engine rel `+89` | Editor v5.6 / mapped target |
-| filter_hpf_cutoff | blob `12557` | FM-X engine rel `+91` | Editor v5.6 / mapped target |
-| feg_gain | blob `12561` | FM-X engine rel `+95` | Editor v5.6 / mapped target |
-| feg_hold_time | blob `12563` | FM-X engine rel `+97` | Editor v5.6 / mapped target |
-| feg_attack_time | blob `12565` | FM-X engine rel `+99` | Editor v5.6 / mapped target |
-| feg_decay_time | blob `12567` | FM-X engine rel `+101` | Editor v5.6 / mapped target |
-| feg_sustain_time | blob `12569` | FM-X engine rel `+103` | Editor v5.6 / mapped target |
-| feg_release_time | blob `12571` | FM-X engine rel `+105` | Editor v5.6 / mapped target |
-| feg_hold_level | blob `12573` | FM-X engine rel `+107` | Editor v5.6 / mapped target |
-| feg_attack_level | blob `12575` | FM-X engine rel `+109` | Editor v5.6 / mapped target |
-| feg_decay_level | blob `12577` | FM-X engine rel `+111` | Editor v5.6 / mapped target |
-| feg_sustain_level | blob `12579` | FM-X engine rel `+113` | Editor v5.6 / mapped target |
-| feg_release_level | blob `12581` | FM-X engine rel `+115` | Editor v5.6 / mapped target |
-| feg_depth | blob `12583` | FM-X engine rel `+117` | Editor v5.6 / mapped target |
-| feg_segment | blob `12585` | FM-X engine rel `+119` | Editor v5.6 / mapped target |
-| feg_time_vel | blob `12587` | FM-X engine rel `+121` | Editor v5.6 / mapped target |
-| feg_depth_vel | blob `12589` | FM-X engine rel `+123` | Editor v5.6 / mapped target |
-| feg_curve | blob `12591` | FM-X engine rel `+125` | Editor v5.6 / mapped target |
-| time_key_scaling | blob `12593` | FM-X engine rel `+127` | Editor v5.6 / mapped target |
-| center_key | blob `12595` | FM-X engine rel `+129` | Editor v5.6 / mapped target |
-| break_point_1 | blob `12599` | FM-X engine rel `+133` | Editor v5.6 / mapped target |
-| break_point_2 | blob `12601` | FM-X engine rel `+135` | Editor v5.6 / mapped target |
-| break_point_3 | blob `12603` | FM-X engine rel `+137` | Editor v5.6 / mapped target |
-| break_point_4 | blob `12605` | FM-X engine rel `+139` | Editor v5.6 / mapped target |
-| cutoff_offset_1 | blob `12607` | FM-X engine rel `+141` | Editor v5.6 / mapped target |
-| cutoff_offset_2 | blob `12609` | FM-X engine rel `+143` | Editor v5.6 / mapped target |
-| cutoff_offset_3 | blob `12611` | FM-X engine rel `+145` | Editor v5.6 / mapped target |
-| cutoff_offset_4 | blob `12613` | FM-X engine rel `+147` | Editor v5.6 / mapped target |
+### Pre-operator-, filter- och FEG-fält
 
-### Operator repeated record
+| Parameter | Blob target | ESP-rel | Byte | Kodning | Status |
+| --- | --- | --- | --- | --- | --- |
+| random_pan_depth | blob `12465` | `+0` | 1 | raw = v | ESP_VERIFIED |
+| alternate_pan_depth | blob `12467` | `+2` | 1 | raw = v +64 | ESP_VERIFIED |
+| scaling_pan_depth | blob `12469` | `+4` | 1 | raw = v +64 | ESP_VERIFIED |
+| key_on_delay_time_length | blob `12471` | `+6` | 1 | raw = v | ESP_VERIFIED |
+| key_on_delay_tempo_sync_switch | blob `12473` | `+8` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| key_on_delay_note_length | blob `12475` | `+10` | 1 | enum 1/16=5 … 1/4 x 8=21 | ESP_VERIFIED |
+| pitch_velocity_sensitivity | blob `12477` | `+12` | 1 | raw = v +64 | ESP_VERIFIED |
+| random_pitch_depth | blob `12479` | `+14` | 1 | raw = v | ESP_VERIFIED |
+| pitch_key_follow_sensitivity | blob `12481` | `+16` | 1 | table | ESP_VERIFIED |
+| pitch_key_follow_sensitivity_center_note | blob `12483` | `+18` | 1 | enum C -2=0 … G  8=127 | ESP_VERIFIED |
+| peg_initial_level | blob `12485` | `+20` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_attack_level | blob `12487` | `+22` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_decay_1_level | blob `12489` | `+24` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_decay_2_level | blob `12491` | `+26` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_release_level | blob `12493` | `+28` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_attack_time | blob `12495` | `+30` | 1 | raw = v | ESP_VERIFIED |
+| peg_decay_1_time | blob `12497` | `+32` | 1 | raw = v | ESP_VERIFIED |
+| peg_decay_2_time | blob `12499` | `+34` | 1 | raw = v | ESP_VERIFIED |
+| peg_release_time | blob `12501` | `+36` | 1 | raw = v | ESP_VERIFIED |
+| peg_depth_vel_sensitivity | blob `12503` | `+38` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| peg_depth | blob `12505` | `+40` | 1 | enum 8 oct=0, 2 oct=1, 1 oct=2, 0.5 oct=3 | ESP_VERIFIED |
+| peg_time_key_follow | blob `12507` | `+42` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| 2nd_lfo_wave | blob `12509` | `+44` | 1 | enum Triangle=0, Saw Down=1, Saw Up=2, Square=3, Sine=4, S/H=5 | ESP_VERIFIED |
+| 2nd_lfo_speed | blob `12511` | `+46` | 1 | raw = v | ESP_VERIFIED |
+| 2nd_lfo_phase | blob `12513` | `+48` | 1 | enum 0°=0, 90°=1, 180°=2, 270°=3 | ESP_VERIFIED |
+| 2nd_lfo_delay_time | blob `12515` | `+50` | 1 | raw = v | ESP_VERIFIED |
+| 2nd_lfo_key_on_reset | blob `12517` | `+52` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| 2nd_lfo_pitch_mod_depth | blob `12519` | `+54` | 1 | raw = v | ESP_VERIFIED |
+| 2nd_lfo_amp_mod_depth | blob `12521` | `+56` | 1 | raw = v | ESP_VERIFIED |
+| 2nd_lfo_filter_mod_depth | blob `12523` | `+58` | 1 | raw = v | ESP_VERIFIED |
+| algorithm_number | blob `12525` | `+60` | 1 | raw = v -1 | ESP_VERIFIED |
+| feedback_level | blob `12527` | `+62` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| lfo_speed_range | blob `12529` | `+64` | 1 | enum Normal=0, Extended=1 | ESP_VERIFIED |
+| lfo_extended_speed | blob `12531` | `+66` | 2 | raw = v | ESP_VERIFIED |
+| fm_depth | blob `12533` | `+68` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_harmonics | blob `12535` | `+70` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_attack | blob `12537` | `+72` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_decay | blob `12539` | `+74` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_sustain | blob `12541` | `+76` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_release | blob `12543` | `+78` | 1 | raw = v +128 | ESP_VERIFIED |
+| fm_texture | blob `12545` | `+80` | 1 | raw = v +128 | ESP_VERIFIED |
+| filter_type | blob `12551` | `+86` | 1 | enum LPF24D=0 … Thru=21 | ESP_VERIFIED |
+| filter_cutoff_frequency | blob `12553` | `+88` | 2 | raw = v | ESP_VERIFIED |
+| filter_cutoff_vel_sensitivity | blob `12555` | `+90` | 1 | raw = v +64 | ESP_VERIFIED |
+| filter_resonance_width | blob `12557` | `+92` | 1 | raw = v | ESP_VERIFIED |
+| resonance_vel_sensitivity | blob `12559` | `+94` | 1 | raw = v +64 | ESP_VERIFIED |
+| hpf_cutoff_frequency | blob `12561` | `+96` | 2 | raw = v | ESP_VERIFIED |
+| distance | blob `12563` | `+98` | 1 | raw = v +128 | ESP_VERIFIED |
+| filter_gain | blob `12565` | `+100` | 1 | raw = v | ESP_VERIFIED |
+| feg_hold_time | blob `12567` | `+102` | 1 | raw = v | ESP_VERIFIED |
+| feg_attack_time | blob `12569` | `+104` | 1 | raw = v | ESP_VERIFIED |
+| feg_decay_1_time | blob `12571` | `+106` | 1 | raw = v | ESP_VERIFIED |
+| feg_decay_2_time | blob `12573` | `+108` | 1 | raw = v | ESP_VERIFIED |
+| feg_release_time | blob `12575` | `+110` | 1 | raw = v | ESP_VERIFIED |
+| feg_hold_level | blob `12577` | `+112` | 1 | raw = v +128 | ESP_VERIFIED |
+| feg_attack_level | blob `12579` | `+114` | 1 | raw = v +128 | ESP_VERIFIED |
+| feg_decay_1_level | blob `12581` | `+116` | 1 | raw = v +128 | ESP_VERIFIED |
+| feg_decay_2_level | blob `12583` | `+118` | 1 | raw = v +128 | ESP_VERIFIED |
+| feg_release_level | blob `12585` | `+120` | 1 | raw = v +128 | ESP_VERIFIED |
+| feg_depth | blob `12587` | `+122` | 1 | raw = v +64 | ESP_VERIFIED |
+| feg_time_velocity_sensitivity_segment | blob `12589` | `+124` | 1 | enum Attack=0, Atk+Dcy=1, Decay=2, Atk+Rls=3, All=4 | ESP_VERIFIED |
+| feg_time_vel_sensitivity | blob `12591` | `+126` | 1 | raw = v +64 | ESP_VERIFIED |
+| feg_depth_vel_sensitivity | blob `12593` | `+128` | 1 | raw = v +64 | ESP_VERIFIED |
+| feg_depth_vel_curve | blob `12595` | `+130` | 1 | enum 0=0, 1=1, 2=2, 3=3, 4=4 | ESP_VERIFIED |
+| feg_time_key_follow | blob `12597` | `+132` | 1 | raw = v +64 | ESP_VERIFIED |
+| feg_time_key_follow_sensitivity_center_note | blob `12599` | `+134` | 1 | enum C -2=0 … G  8=127 | ESP_VERIFIED |
+| filter_cutoff_key_follow | blob `12601` | `+136` | 1 | table | ESP_VERIFIED |
+| hpf_cutoff_key_follow | blob `12619` | `+154` | 1 | table | ESP_VERIFIED |
 
-`OP1 base = 12676`, `operator stride = 123`.
+### Operator-record
 
-| Parameter | Target formula | OP1 coordinate | Status |
-| --- | --- | --- | --- |
-| coarse | `OP(n) = 12676 + (n-1)*123 + 0` | OP1 `12676` / rel `+0` | Editor v5.6; FM-X completion lineage |
-| fine | `OP(n) = 12676 + (n-1)*123 + 2` | OP1 `12678` / rel `+2` | Editor v5.6; FM-X completion lineage |
-| detune | `OP(n) = 12676 + (n-1)*123 + 4` | OP1 `12680` / rel `+4` | Editor v5.6; FM-X completion lineage |
-| pitch_key_fixed | `OP(n) = 12676 + (n-1)*123 + 6` | OP1 `12682` / rel `+6` | Editor v5.6; FM-X completion lineage |
-| pitch_vel_fixed | `OP(n) = 12676 + (n-1)*123 + 8` | OP1 `12684` / rel `+8` | Editor v5.6; FM-X completion lineage |
-| spectral | `OP(n) = 12676 + (n-1)*123 + 10` | OP1 `12686` / rel `+10` | Editor v5.6; FM-X completion lineage |
-| spectral_skirt | `OP(n) = 12676 + (n-1)*123 + 12` | OP1 `12688` / rel `+12` | Editor v5.6; FM-X completion lineage |
-| spectral_resonance | `OP(n) = 12676 + (n-1)*123 + 14` | OP1 `12690` / rel `+14` | Editor v5.6; FM-X completion lineage |
-| level_initial | `OP(n) = 12676 + (n-1)*123 + 16` | OP1 `12692` / rel `+16` | Editor v5.6; FM-X completion lineage |
-| level_attack | `OP(n) = 12676 + (n-1)*123 + 18` | OP1 `12694` / rel `+18` | Editor v5.6; FM-X completion lineage |
-| time_attack | `OP(n) = 12676 + (n-1)*123 + 20` | OP1 `12696` / rel `+20` | Editor v5.6; FM-X completion lineage |
-| time_delay | `OP(n) = 12676 + (n-1)*123 + 22` | OP1 `12698` / rel `+22` | Editor v5.6; FM-X completion lineage |
-| aeg_attack_level | `OP(n) = 12676 + (n-1)*123 + 24` | OP1 `12700` / rel `+24` | Editor v5.6; FM-X completion lineage |
-| aeg_decay1_level | `OP(n) = 12676 + (n-1)*123 + 26` | OP1 `12702` / rel `+26` | Editor v5.6; FM-X completion lineage |
-| aeg_decay2_level | `OP(n) = 12676 + (n-1)*123 + 28` | OP1 `12704` / rel `+28` | Editor v5.6; FM-X completion lineage |
-| aeg_release_level | `OP(n) = 12676 + (n-1)*123 + 30` | OP1 `12706` / rel `+30` | Editor v5.6; FM-X completion lineage |
-| attack | `OP(n) = 12676 + (n-1)*123 + 32` | OP1 `12708` / rel `+32` | Editor v5.6; FM-X completion lineage |
-| decay1 | `OP(n) = 12676 + (n-1)*123 + 34` | OP1 `12710` / rel `+34` | Editor v5.6; FM-X completion lineage |
-| decay2 | `OP(n) = 12676 + (n-1)*123 + 36` | OP1 `12712` / rel `+36` | Editor v5.6; FM-X completion lineage |
-| release | `OP(n) = 12676 + (n-1)*123 + 38` | OP1 `12714` / rel `+38` | Editor v5.6; FM-X completion lineage |
-| hold | `OP(n) = 12676 + (n-1)*123 + 40` | OP1 `12716` / rel `+40` | Editor v5.6; FM-X completion lineage |
-| time_key | `OP(n) = 12676 + (n-1)*123 + 42` | OP1 `12718` / rel `+42` | Editor v5.6; FM-X completion lineage |
-| level | `OP(n) = 12676 + (n-1)*123 + 44` | OP1 `12720` / rel `+44` | Editor v5.6; FM-X completion lineage |
-| aeg_breakpoint | `OP(n) = 12676 + (n-1)*123 + 46` | OP1 `12722` / rel `+46` | Editor v5.6; FM-X completion lineage |
-| lvl_key_lo | `OP(n) = 12676 + (n-1)*123 + 48` | OP1 `12724` / rel `+48` | Editor v5.6; FM-X completion lineage |
-| lvl_key_hi | `OP(n) = 12676 + (n-1)*123 + 50` | OP1 `12726` / rel `+50` | Editor v5.6; FM-X completion lineage |
-| curve_lo | `OP(n) = 12676 + (n-1)*123 + 52` | OP1 `12728` / rel `+52` | Editor v5.6; FM-X completion lineage |
-| curve_hi | `OP(n) = 12676 + (n-1)*123 + 54` | OP1 `12730` / rel `+54` | Editor v5.6; FM-X completion lineage |
-| level_vel | `OP(n) = 12676 + (n-1)*123 + 56` | OP1 `12732` / rel `+56` | Editor v5.6; FM-X completion lineage |
-| lfo2_pitch_mod_dest | `OP(n) = 12676 + (n-1)*123 + 58` | OP1 `12734` / rel `+58` | Editor v5.6; FM-X completion lineage |
-| lfo2_amp_mod_dest | `OP(n) = 12676 + (n-1)*123 + 60` | OP1 `12736` / rel `+60` | Editor v5.6; FM-X completion lineage |
+| Parameter | Target-formel | OP1-koordinat | Byte | Kodning | Status |
+| --- | --- | --- | --- | --- | --- |
+| oscillator_key_on_reset | `OP(n) = 12672 + (n-1)*123 + 0` | OP1 `12672` / rel `+0` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| oscillator_frequency_mode | `OP(n) = 12672 + (n-1)*123 + 2` | OP1 `12674` / rel `+2` | 1 | enum Ratio=0, Fixed=1 | ESP_VERIFIED |
+| coarse | `OP(n) = 12672 + (n-1)*123 + 4` | OP1 `12676` / rel `+4` | 1 | not an ESP parameter | ESP_OFFSET |
+| fine | `OP(n) = 12672 + (n-1)*123 + 6` | OP1 `12678` / rel `+6` | 1 | not an ESP parameter | ESP_OFFSET |
+| detune | `OP(n) = 12672 + (n-1)*123 + 8` | OP1 `12680` / rel `+8` | 1 | raw = v +15 | ESP_VERIFIED |
+| pitch_key_follow_sensitivity | `OP(n) = 12672 + (n-1)*123 + 10` | OP1 `12682` / rel `+10` | 1 | raw = v | ESP_VERIFIED |
+| pitch_velocity_sensitivity | `OP(n) = 12672 + (n-1)*123 + 12` | OP1 `12684` / rel `+12` | 1 | raw = v +7 | ESP_VERIFIED |
+| spectral_form | `OP(n) = 12672 + (n-1)*123 + 14` | OP1 `12686` / rel `+14` | 1 | enum Sine=0 … Res 2=6 | ESP_VERIFIED |
+| spectral_skirt | `OP(n) = 12672 + (n-1)*123 + 16` | OP1 `12688` / rel `+16` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| spectral_resonance | `OP(n) = 12672 + (n-1)*123 + 18` | OP1 `12690` / rel `+18` | 1 | raw = v | ESP_VERIFIED |
+| peg_initial_level | `OP(n) = 12672 + (n-1)*123 + 20` | OP1 `12692` / rel `+20` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_attack_level | `OP(n) = 12672 + (n-1)*123 + 22` | OP1 `12694` / rel `+22` | 1 | raw = v +50 | ESP_VERIFIED |
+| peg_attack_time | `OP(n) = 12672 + (n-1)*123 + 24` | OP1 `12696` / rel `+24` | 1 | raw = v | ESP_VERIFIED |
+| peg_decay_time | `OP(n) = 12672 + (n-1)*123 + 26` | OP1 `12698` / rel `+26` | 1 | raw = v | ESP_VERIFIED |
+| aeg_attack_level | `OP(n) = 12672 + (n-1)*123 + 28` | OP1 `12700` / rel `+28` | 1 | raw = v | ESP_VERIFIED |
+| aeg_decay_1_level | `OP(n) = 12672 + (n-1)*123 + 30` | OP1 `12702` / rel `+30` | 1 | raw = v | ESP_VERIFIED |
+| aeg_decay_2_level | `OP(n) = 12672 + (n-1)*123 + 32` | OP1 `12704` / rel `+32` | 1 | raw = v | ESP_VERIFIED |
+| aeg_release_hold_level | `OP(n) = 12672 + (n-1)*123 + 34` | OP1 `12706` / rel `+34` | 1 | raw = v | ESP_VERIFIED |
+| aeg_attack_time | `OP(n) = 12672 + (n-1)*123 + 36` | OP1 `12708` / rel `+36` | 1 | raw = v | ESP_VERIFIED |
+| aeg_decay_1_time | `OP(n) = 12672 + (n-1)*123 + 38` | OP1 `12710` / rel `+38` | 1 | raw = v | ESP_VERIFIED |
+| aeg_decay_2_time | `OP(n) = 12672 + (n-1)*123 + 40` | OP1 `12712` / rel `+40` | 1 | raw = v | ESP_VERIFIED |
+| aeg_release_time | `OP(n) = 12672 + (n-1)*123 + 42` | OP1 `12714` / rel `+42` | 1 | raw = v | ESP_VERIFIED |
+| aeg_hold_time | `OP(n) = 12672 + (n-1)*123 + 44` | OP1 `12716` / rel `+44` | 1 | raw = v | ESP_VERIFIED |
+| aeg_time_key_follow | `OP(n) = 12672 + (n-1)*123 + 46` | OP1 `12718` / rel `+46` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| operator_level | `OP(n) = 12672 + (n-1)*123 + 48` | OP1 `12720` / rel `+48` | 1 | raw = v | ESP_VERIFIED |
+| level_scaling_break_point | `OP(n) = 12672 + (n-1)*123 + 50` | OP1 `12722` / rel `+50` | 1 | enum A -1=0 … C  8=99 | ESP_VERIFIED |
+| level_scaling_low_depth | `OP(n) = 12672 + (n-1)*123 + 52` | OP1 `12724` / rel `+52` | 1 | raw = v | ESP_VERIFIED |
+| level_scaling_high_depth | `OP(n) = 12672 + (n-1)*123 + 54` | OP1 `12726` / rel `+54` | 1 | raw = v | ESP_VERIFIED |
+| level_scaling_low_curve | `OP(n) = 12672 + (n-1)*123 + 56` | OP1 `12728` / rel `+56` | 1 | enum -Linear=0, -Exp=1, +Exp=2, +Linear=3 | ESP_VERIFIED |
+| level_scaling_high_curve | `OP(n) = 12672 + (n-1)*123 + 58` | OP1 `12730` / rel `+58` | 1 | enum -Linear=0, -Exp=1, +Exp=2, +Linear=3 | ESP_VERIFIED |
+| level_velocity_sensitivity | `OP(n) = 12672 + (n-1)*123 + 60` | OP1 `12732` / rel `+60` | 1 | raw = v +7 | ESP_VERIFIED |
+| pitch_mod_depth_offset | `OP(n) = 12672 + (n-1)*123 + 62` | OP1 `12734` / rel `+62` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| amp_mod_depth_offset | `OP(n) = 12672 + (n-1)*123 + 64` | OP1 `12736` / rel `+64` | 1 | enum 0=0 … 7=7 | ESP_VERIFIED |
+| pitch_controller_sensitivity | `OP(n) = 12672 + (n-1)*123 + 66` | OP1 `12738` / rel `+66` | 1 | raw = v +7 | ESP_VERIFIED |
+| level_controller_sensitivity | `OP(n) = 12672 + (n-1)*123 + 68` | OP1 `12740` / rel `+68` | 1 | raw = v +7 | ESP_VERIFIED |
 
 ---
 
 ## 8. AN-X modern Y2L target-map
 
-Oscillator bases: OSC1 `12626`, OSC2 `12751`, OSC3 `12876`; oscillator stride `125`.
+ESP-rel 0 = AN-X-blockets start + 5 (blob `12465` för part 1). Oscillatordata: OSC1 `12626`, OSC2 `12751`, OSC3 `12876` (stride 125). Filterdata: F1 `13005`, F2 `13082` (stride 77). Modifier-data `13116`. Alla rader uppmätta i ESP (`docs/ESP_ENGINE_REFERENCE_sv.md` §6).
 
-| Area | Parameter | Target coordinate | Coordinate note | Status |
-| --- | --- | --- | --- | --- |
-| Part/pre-OSC | alternate_pan_anx | blob `12467` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | scaling_pan_anx | blob `12469` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | unison_voices | blob `12477` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | unison_detune | blob `12479` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | unison_spread | blob `12481` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | part_key_on_delay_sw | blob `12482` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | part_half_damper_sw | blob `12483` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | osc_reset_mode | blob `12485` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | voltage_drift | blob `12487` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | ageing | blob `12489` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | peg_time_vel | blob `12499` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | pitch_lfo_speed_lo | blob `12503` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | pitch_lfo_phase | blob `12507` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | pitch_lfo_delay | blob `12509` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | pitch_lfo_fadein | blob `12511` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | noise_tone | blob `12513` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | noise_connect | blob `12515` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | feg_attack | blob `12517` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | feg_decay | blob `12519` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | feg_sustain | blob `12521` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | feg_release | blob `12523` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | feg_time_vel | blob `12529` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | filter_lfo_wave | blob `12531` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | filter_lfo_speed_lo | blob `12533` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | filter_lfo_phase | blob `12537` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | filter_lfo_delay | blob `12539` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | filter_lfo_fadein | blob `12541` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_level | blob `12543` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_level_vel | blob `12545` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_depth | blob `12547` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_drive | blob `12551` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_aeg_attack | blob `12549` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_aeg_decay | blob `12551` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_aeg_sustain_lo | blob `12553` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_aeg_release | blob `12555` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_aeg_time_vel | blob `12557` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_wave | blob `12563` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_speed_lo | blob `12565` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_phase | blob `12569` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_delay | blob `12571` | absolute performance-blob offset | Editor v5.6 |
-| Part/pre-OSC | amp_lfo_fadein | blob `12573` | absolute performance-blob offset | Editor v5.6 |
-| Oscillator | waveform | `OSC(n) base +0` | OSC1 `12626`; stride 125 | Editor v5.6 |
-| Oscillator | octave | `OSC(n) base +2` | OSC1 `12628`; stride 125 | Editor v5.6 |
-| Oscillator | pitch_lo | `OSC(n) base +4` | OSC1 `12630`; stride 125 | Editor v5.6 |
-| Oscillator | peg_depth_lo | `OSC(n) base +6` | OSC1 `12632`; stride 125 | Editor v5.6 |
-| Oscillator | peg_depth_vel | `OSC(n) base +8` | OSC1 `12634`; stride 125 | Editor v5.6 |
-| Oscillator | pitch_lfo_depth_lo | `OSC(n) base +10` | OSC1 `12636`; stride 125 | Editor v5.6 |
-| Oscillator | sync_pitch | `OSC(n) base +12` | OSC1 `12638`; stride 125 | Editor v5.6 |
-| Oscillator | sync_vel | `OSC(n) base +14` | OSC1 `12640`; stride 125 | Editor v5.6 |
-| Oscillator | sync_eg_depth | `OSC(n) base +16` | OSC1 `12642`; stride 125 | Editor v5.6 |
-| Oscillator | sync_lfo_depth | `OSC(n) base +18` | OSC1 `12644`; stride 125 | Editor v5.6 |
-| Oscillator | pulse_width | `OSC(n) base +20` | OSC1 `12646`; stride 125 | Editor v5.6 |
-| Oscillator | pulse_width_vel | `OSC(n) base +22` | OSC1 `12648`; stride 125 | Editor v5.6 |
-| Oscillator | pulse_width_eg_depth | `OSC(n) base +24` | OSC1 `12650`; stride 125 | Editor v5.6 |
-| Oscillator | pulse_width_lfo_depth | `OSC(n) base +26` | OSC1 `12652`; stride 125 | Editor v5.6 |
-| Oscillator | wave_shaper | `OSC(n) base +28` | OSC1 `12654`; stride 125 | Editor v5.6 |
-| Oscillator | wave_shaper_vel | `OSC(n) base +30` | OSC1 `12656`; stride 125 | Editor v5.6 |
-| Oscillator | shaper_eg_depth | `OSC(n) base +32` | OSC1 `12658`; stride 125 | Editor v5.6 |
-| Oscillator | shaper_lfo_depth | `OSC(n) base +34` | OSC1 `12660`; stride 125 | Editor v5.6 |
-| Oscillator | fm_level_vel | `OSC(n) base +38` | OSC1 `12664`; stride 125 | Editor v5.6 |
-| Oscillator | ring_mod | `OSC(n) base +40` | OSC1 `12666`; stride 125 | Editor v5.6 |
-| Oscillator | key_on_reset | `OSC(n) base +46` | OSC1 `12672`; stride 125 | Editor v5.6 |
-| Oscillator | out_level_lo | `OSC(n) base +48` | OSC1 `12674`; stride 125 | Editor v5.6 |
-| Oscillator | out_level_vel | `OSC(n) base +50` | OSC1 `12676`; stride 125 | Editor v5.6 |
-| Oscillator | eg_attack | `OSC(n) base +52` | OSC1 `12678`; stride 125 | Editor v5.6 |
-| Oscillator | eg_decay | `OSC(n) base +54` | OSC1 `12680`; stride 125 | Editor v5.6 |
-| Oscillator | eg_sustain | `OSC(n) base +56` | OSC1 `12682`; stride 125 | Editor v5.6 |
-| Oscillator | eg_release | `OSC(n) base +58` | OSC1 `12684`; stride 125 | Editor v5.6 |
-| Filter 1 | type | blob `13005` | absolute | Editor v5.6 |
-| Filter 1 | cutoff_lo | blob `13007` | absolute | Editor v5.6 |
-| Filter 1 | cutoff_vel | blob `13009` | absolute | Editor v5.6 |
-| Filter 1 | feg_depth_lo | blob `13011` | absolute | Editor v5.6 |
-| Filter 1 | feg_depth_vel | blob `13013` | absolute | Editor v5.6 |
-| Filter 1 | lfo_depth_lo | blob `13015` | absolute | Editor v5.6 |
-| Filter 1 | cutoff_key | blob `13017` | absolute | Editor v5.6 |
-| Filter 1 | resonance | blob `13019` | absolute | Editor v5.6 |
-| Filter 1 | resonance_vel | blob `13021` | absolute | Editor v5.6 |
-| Filter 1 | drive | blob `13023` | absolute | Editor v5.6 |
-| Filter 1 | drive_vel | blob `13025` | absolute | Editor v5.6 |
-| Filter 1 | out_level | blob `13027` | absolute | Editor v5.6 |
-| Filter 2 | type | blob `13082` | absolute | Editor v5.6 |
-| Filter 2 | cutoff_lo | blob `13084` | absolute | Editor v5.6 |
-| Filter 2 | cutoff_vel | blob `13086` | absolute | Editor v5.6 |
-| Filter 2 | feg_depth_lo | blob `13088` | absolute | Editor v5.6 |
-| Filter 2 | feg_depth_vel | blob `13090` | absolute | Editor v5.6 |
-| Filter 2 | lfo_depth_lo | blob `13092` | absolute | Editor v5.6 |
-| Filter 2 | cutoff_key | blob `13094` | absolute | Editor v5.6 |
-| Filter 2 | resonance | blob `13096` | absolute | Editor v5.6 |
-| Filter 2 | resonance_vel | blob `13098` | absolute | Editor v5.6 |
-| Filter 2 | drive | blob `13100` | absolute | Editor v5.6 |
-| Filter 2 | drive_vel | blob `13102` | absolute | Editor v5.6 |
-| Filter 2 | out_level | blob `13104` | absolute | Editor v5.6 |
-| Wave Folder | amount | blob `13116` | absolute | Editor v5.6 |
-| Wave Folder | vel | blob `13118` | absolute | Editor v5.6 |
-| Wave Folder | eg_depth | blob `13120` | absolute | Editor v5.6 |
-| Wave Folder | modlfo_depth | blob `13122` | absolute | Editor v5.6 |
-| Wave Folder | texture | blob `13124` | absolute | Editor v5.6 |
-| Wave Folder | type | blob `13126` | absolute | Editor v5.6 |
-| Modifier EG | attack | blob `13128` | absolute | Editor v5.6 |
-| Modifier EG | decay | blob `13130` | absolute | Editor v5.6 |
-| Modifier EG | sustain | blob `13132` | absolute | Editor v5.6 |
-| Modifier EG | release | blob `13134` | absolute | Editor v5.6 |
-| Modifier LFO | wave | blob `13138` | absolute | Editor v5.6 |
-| Modifier LFO | speed_lo | blob `13140` | absolute | Editor v5.6 |
-| Modifier LFO | delay | blob `13146` | absolute | Editor v5.6 |
-| Modifier LFO | fadein | blob `13148` | absolute | Editor v5.6 |
+| Område | Parameter | Target-koordinat | Byte | Kodning | Status |
+| --- | --- | --- | --- | --- | --- |
+| Pre-OSC | random_pan_depth | blob `12465` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | alternate_pan_depth | blob `12467` | 1 | raw = v +64 | ESP_VERIFIED |
+| Pre-OSC | scaling_pan_depth | blob `12469` | 1 | raw = v +64 | ESP_VERIFIED |
+| Pre-OSC | key_on_delay_time_length | blob `12471` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | key_on_delay_tempo_sync_switch | blob `12473` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Pre-OSC | key_on_delay_note_length | blob `12475` | 1 | enum 1/16=5 … 1/4 x 8=21 | ESP_VERIFIED |
+| Pre-OSC | unison | blob `12477` | 1 | enum Off=0, 2=1, 4=2 | ESP_VERIFIED |
+| Pre-OSC | unison_detune | blob `12479` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | unison_spread | blob `12481` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | osc_reset | blob `12485` | 1 | enum Off=0, Phase=1, Tune=2, Full=3 | ESP_VERIFIED |
+| Pre-OSC | voltage_drift | blob `12487` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | ageing | blob `12489` | 1 | raw = v +100 | ESP_VERIFIED |
+| Pre-OSC | pitch_eg_attack_time | blob `12491` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | pitch_eg_decay_time | blob `12493` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | pitch_eg_sustain_level | blob `12495` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | pitch_eg_release_time | blob `12497` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | peg_time_vel_sensitivity | blob `12499` | 2 | raw = v +256 | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_wave | blob `12501` | 1 | enum Saw=0, Square=1, Triangle=2, Sine=3, Random=4 | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_speed | blob `12503` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_key_on_reset | blob `12505` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_phase | blob `12507` | 1 | raw = 0.0447*v -0.0397 | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_delay_time | blob `12509` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | pitch_lfo_fade_in_time | blob `12511` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | noise_generator_tone | blob `12513` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | noise_generator_out_select | blob `12515` | 1 | enum Filter=0, Amp=1 | ESP_VERIFIED |
+| Pre-OSC | noise_out_level | blob `12517` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | noise_level_vel_sensitivity | blob `12519` | 2 | raw = v +256 | ESP_VERIFIED |
+| Pre-OSC | feg_attack_time | blob `12521` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | feg_decay_time | blob `12523` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | feg_sustain_level | blob `12525` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | feg_release_time | blob `12527` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | feg_time_vel_sensitivity | blob `12529` | 2 | raw = v +256 | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_wave | blob `12531` | 1 | enum Saw=0, Square=1, Triangle=2, Sine=3, Random=4 | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_speed | blob `12533` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_key_on_reset | blob `12535` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_phase | blob `12537` | 1 | raw = 0.0447*v -0.0397 | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_delay_time | blob `12539` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | filter_lfo_fade_in_time | blob `12541` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_level | blob `12543` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amp_level_vel_sensitivity | blob `12545` | 2 | raw = v +256 | ESP_VERIFIED |
+| Pre-OSC | amplitude_level_lfo_depth | blob `12547` | 1 | raw = v +128 | ESP_VERIFIED |
+| Pre-OSC | amplitude_level_key_follow | blob `12549` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_saturator_drive | blob `12551` | 1 | raw = 1.3333*v | ESP_VERIFIED |
+| Pre-OSC | amplitude_eg_attack_time | blob `12553` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_eg_decay_time | blob `12555` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_eg_sustain_level | blob `12557` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_eg_release_time | blob `12559` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | aeg_time_vel_sensitivity | blob `12561` | 2 | raw = v +256 | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_wave | blob `12563` | 1 | enum Saw=0, Square=1, Triangle=2, Sine=3, Random=4 | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_speed | blob `12565` | 2 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_key_on_reset | blob `12567` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_phase | blob `12569` | 1 | raw = 0.0447*v -0.0397 | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_delay_time | blob `12571` | 1 | raw = v | ESP_VERIFIED |
+| Pre-OSC | amplitude_lfo_fade_in_time | blob `12573` | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_wave | `OSC(n) base +0` (OSC1 `12626`) | 1 | enum Saw1=0, Saw2=1, Square=2, Triangle=3, Sine=4 | ESP_VERIFIED |
+| Oscillator | oscillator_octave | `OSC(n) base +2` (OSC1 `12628`) | 1 | enum 64'=0 … 1'=6 | ESP_VERIFIED |
+| Oscillator | oscillator_pitch | `OSC(n) base +4` (OSC1 `12630`) | 2 | table | ESP_VERIFIED |
+| Oscillator | oscillator_pitch_eg_depth | `OSC(n) base +6` (OSC1 `12632`) | 2 | table | ESP_VERIFIED |
+| Oscillator | peg_depth_vel_sensitivity | `OSC(n) base +8` (OSC1 `12634`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | oscillator_pitch_lfo_depth | `OSC(n) base +10` (OSC1 `12636`) | 2 | table | ESP_VERIFIED |
+| Oscillator | oscillator_self_sync_pitch | `OSC(n) base +12` (OSC1 `12638`) | 1 | raw = 0.04*v | ESP_VERIFIED |
+| Oscillator | sync_pitch_vel_sensitivity | `OSC(n) base +14` (OSC1 `12640`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | osc_self_sync_eg_depth | `OSC(n) base +16` (OSC1 `12642`) | 2 | raw = 0.04*v +256 | ESP_VERIFIED |
+| Oscillator | osc_self_sync_lfo_depth | `OSC(n) base +18` (OSC1 `12644`) | 2 | raw = 0.04*v +256 | ESP_VERIFIED |
+| Oscillator | oscillator_pulse_width | `OSC(n) base +20` (OSC1 `12646`) | 1 | table | ESP_VERIFIED |
+| Oscillator | pulse_width_vel_sensitivity | `OSC(n) base +22` (OSC1 `12648`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | osc_pulse_width_eg_depth | `OSC(n) base +24` (OSC1 `12650`) | 1 | raw = v +128 | ESP_VERIFIED |
+| Oscillator | osc_pulse_width_lfo_depth | `OSC(n) base +26` (OSC1 `12652`) | 1 | raw = v +128 | ESP_VERIFIED |
+| Oscillator | oscillator_wave_shaper | `OSC(n) base +28` (OSC1 `12654`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | wave_shaper_vel_sensitivity | `OSC(n) base +30` (OSC1 `12656`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | osc_wave_shaper_eg_depth | `OSC(n) base +32` (OSC1 `12658`) | 1 | raw = v +128 | ESP_VERIFIED |
+| Oscillator | osc_wave_shaper_lfo_depth | `OSC(n) base +34` (OSC1 `12660`) | 1 | raw = v +128 | ESP_VERIFIED |
+| Oscillator | oscillator_fm_level | `OSC(n) base +36` (OSC1 `12662`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | osc_fm_level_vel_sensitivity | `OSC(n) base +38` (OSC1 `12664`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | oscillator_ring_level | `OSC(n) base +40` (OSC1 `12666`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | ring_level_vel_sensitivity | `OSC(n) base +42` (OSC1 `12668`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | oscillator_out_select | `OSC(n) base +44` (OSC1 `12670`) | 1 | enum Filter=0, Amp=1 | ESP_VERIFIED |
+| Oscillator | oscillator_out_invert_enable | `OSC(n) base +46` (OSC1 `12672`) | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Oscillator | oscillator_out_level | `OSC(n) base +48` (OSC1 `12674`) | 2 | raw = v | ESP_VERIFIED |
+| Oscillator | osc_out_level_vel_sensitivity | `OSC(n) base +50` (OSC1 `12676`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Oscillator | oscillator_eg_attack_time | `OSC(n) base +52` (OSC1 `12678`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_eg_decay_time | `OSC(n) base +54` (OSC1 `12680`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_eg_sustain_level | `OSC(n) base +56` (OSC1 `12682`) | 2 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_eg_release_time | `OSC(n) base +58` (OSC1 `12684`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_wave | `OSC(n) base +60` (OSC1 `12686`) | 1 | enum Saw=0, Square=1, Triangle=2, Sine=3, Random=4 | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_speed | `OSC(n) base +62` (OSC1 `12688`) | 2 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_key_on_reset | `OSC(n) base +64` (OSC1 `12690`) | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_phase | `OSC(n) base +66` (OSC1 `12692`) | 1 | raw = 0.0447*v -0.0397 | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_delay_time | `OSC(n) base +68` (OSC1 `12694`) | 1 | raw = v | ESP_VERIFIED |
+| Oscillator | oscillator_lfo_fade_in_time | `OSC(n) base +70` (OSC1 `12696`) | 1 | raw = v | ESP_VERIFIED |
+| Filter | filter_type | `F(n) base +0` (F1 `13005`, F2 `13082`) | 1 | enum Thru=0 … BPF6=10 | ESP_VERIFIED |
+| Filter | filter_cutoff | `F(n) base +2` (F1 `13007`, F2 `13084`) | 2 | raw = v | ESP_VERIFIED |
+| Filter | filter_cutoff_vel_sensitivity | `F(n) base +4` (F1 `13009`, F2 `13086`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Filter | filter_cutoff_eg_depth | `F(n) base +6` (F1 `13011`, F2 `13088`) | 2 | raw = 0.02*v +256 | ESP_VERIFIED |
+| Filter | feg_depth_vel_sensitivity | `F(n) base +8` (F1 `13013`, F2 `13090`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Filter | filter_cutoff_lfo_depth | `F(n) base +10` (F1 `13015`, F2 `13092`) | 2 | raw = 0.02*v +256 | ESP_VERIFIED |
+| Filter | filter_cutoff_key_follow | `F(n) base +12` (F1 `13017`, F2 `13094`) | 1 | enum Off=0, 1/3oct=1, 1/2oct=2, 2/3oct=3, 1oct=4, 2oct=5 | ESP_VERIFIED |
+| Filter | filter_resonance | `F(n) base +14` (F1 `13019`, F2 `13096`) | 1 | raw = v | ESP_VERIFIED |
+| Filter | resonance_vel_sensitivity | `F(n) base +16` (F1 `13021`, F2 `13098`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Filter | filter_saturator_drive | `F(n) base +18` (F1 `13023`, F2 `13100`) | 1 | raw = 1.3333*v | ESP_VERIFIED |
+| Filter | drive_vel_sensitivity | `F(n) base +20` (F1 `13025`, F2 `13102`) | 2 | raw = v +256 | ESP_VERIFIED |
+| Filter | filter_out_level | `F(n) base +22` (F1 `13027`, F2 `13104`) | 1 | raw = 2.6667*v +64 | ESP_VERIFIED |
+| Modifier | modifier_wave_folder | blob `13116` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | wave_folder_vel_sensitivity | blob `13118` | 2 | raw = v +256 | ESP_VERIFIED |
+| Modifier | wave_folder_eg_depth | blob `13120` | 1 | raw = v +128 | ESP_VERIFIED |
+| Modifier | wave_folder_lfo_depth | blob `13122` | 1 | raw = v +128 | ESP_VERIFIED |
+| Modifier | wave_folder_texture | blob `13124` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_wave_folder_type | blob `13126` | 1 | enum Soft=0, Hard=1 | ESP_VERIFIED |
+| Modifier | modifier_eg_attack_time | blob `13128` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_eg_decay_time | blob `13130` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_eg_sustain_level | blob `13132` | 2 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_eg_release_time | blob `13134` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | mod_eg_time_vel_sensitivity | blob `13136` | 2 | raw = v +256 | ESP_VERIFIED |
+| Modifier | modifier_lfo_wave | blob `13138` | 1 | enum Saw=0, Square=1, Triangle=2, Sine=3, Random=4 | ESP_VERIFIED |
+| Modifier | modifier_lfo_speed | blob `13140` | 2 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_lfo_key_on_reset | blob `13142` | 1 | enum OFF=0, ON=1 | ESP_VERIFIED |
+| Modifier | modifier_lfo_phase | blob `13144` | 1 | raw = 0.0447*v -0.0397 | ESP_VERIFIED |
+| Modifier | modifier_lfo_delay_time | blob `13146` | 1 | raw = v | ESP_VERIFIED |
+| Modifier | modifier_lfo_fade_in_time | blob `13148` | 1 | raw = v | ESP_VERIFIED |
 
 ---
 
 ## 9. Drum modern Y2L target-map
 
-Part 1 begins at blob `6708`; Drum Key1 base `12469`, key stride `68`.
+Key k:s data = Drum-blockets start + 9 + (k-1)*68 (`KEY(k) = 12469 + (k-1)*68` för part 1); key k spelar MIDI-not 23 + k. Alla key-fält är u16 LE. Drum-parter använder den gemensamma Part Common-layouten (`docs/ESP_ENGINE_REFERENCE_sv.md` §5). Status som i §5.
 
-| Area | Parameter | Target coordinate | Relative/formula | Status |
+| Parameter | Target-formel | Key1-koordinat | Kodning / intervall | Status |
 | --- | --- | --- | --- | --- |
-| Part Common | drumPartFilterCutoff | blob `6867` | Part1-relative `+159` | Editor v5.6 |
-| Part Common | drumPartResonance | blob `6869` | Part1-relative `+161` | Editor v5.6 |
-| Part Common | drumPitchBendUpper | blob `6913` | Part1-relative `+205` | Editor v5.6 |
-| Part Common | drumPitchBendLower | blob `6915` | Part1-relative `+207` | Editor v5.6 |
-| Part Common | drumDetuneHz | blob `6917` | Part1-relative `+209` | Editor v5.6 |
-| Part Common | drumNoteShift | blob `6919` | Part1-relative `+211` | Editor v5.6 |
-| Part Common | drumPartElemPanToggle | blob `6736` | Part1-relative `+28` | Editor v5.6 |
-| Part Common | drumPartArpPlayOnly | blob `6802` | Part1-relative `+94` | Editor v5.6 |
-| Part Common | drumPartMainCategory | blob `6815` | Part1-relative `+107` | Editor v5.6 |
-| Part Common | drumPartVelLimitLow | blob `6819` | Part1-relative `+111` | Editor v5.6 |
-| Part Common | drumPartVelLimitHigh | blob `6821` | Part1-relative `+113` | Editor v5.6 |
-| Part Common | drumPartNoteLimitLow | blob `6823` | Part1-relative `+115` | Editor v5.6 |
-| Part Common | drumPartNoteLimitHigh | blob `6825` | Part1-relative `+117` | Editor v5.6 |
-| Part Common | drumPartVelDepth | blob `6827` | Part1-relative `+119` | Editor v5.6 |
-| Part Common | drumPartVelOffset | blob `6829` | Part1-relative `+121` | Editor v5.6 |
-| Part Common | drumPartVolume | blob `6831` | Part1-relative `+123` | Editor v5.6 |
-| Part Common | drumPartPan | blob `6833` | Part1-relative `+125` | Editor v5.6 |
-| Part Common | drumPartReverbSend | blob `6835` | Part1-relative `+127` | Editor v5.6 |
-| Part Common | drumPartVariationSend | blob `6837` | Part1-relative `+129` | Editor v5.6 |
-| Part Common | drumPartDryLevel | blob `6839` | Part1-relative `+131` | Editor v5.6 |
-| Part Common | drumPartOutput | blob `6847` | Part1-relative `+139` | Editor v5.6 |
-| Part Common | drumPartFilterAegAttack | blob `6849` | Part1-relative `+141` | Editor v5.6 |
-| Part Common | drumPartFilterAegDecay | blob `6851` | Part1-relative `+143` | Editor v5.6 |
-| Part Common | drumPartFilterAegSustain | blob `6853` | Part1-relative `+145` | Editor v5.6 |
-| Part Common | drumPartFilterAegRelease | blob `6855` | Part1-relative `+147` | Editor v5.6 |
-| Part Common | drumPartControlGroup | blob `6903` | Part1-relative `+195` | Editor v5.6 |
-| Part Common | drumPart2EqType | blob `6961` | Part1-relative `+253` | Editor v5.6 |
-| Drum Key | drumKeySW | `KEY(n) = 12469 + (n-1)*68 + 0` | Key1 `12469` / rel `+0` | Editor v5.6 |
-| Drum Key | drumKeyRcvNoteOff | `KEY(n) = 12469 + (n-1)*68 + 4` | Key1 `12473` / rel `+4` | Editor v5.6 |
-| Drum Key | drumKeyAssignMode | `KEY(n) = 12469 + (n-1)*68 + 6` | Key1 `12475` / rel `+6` | Editor v5.6 |
-| Drum Key | drumKeyGroup | `KEY(n) = 12469 + (n-1)*68 + 8` | Key1 `12477` / rel `+8` | Editor v5.6 |
-| Drum Key | drumKeyWaveformNumber | `KEY(n) = 12469 + (n-1)*68 + 10` | Key1 `12479` / rel `+10` | Editor v5.6 |
-| Drum Key | drumKeyPan | `KEY(n) = 12469 + (n-1)*68 + 12` | Key1 `12481` / rel `+12` | Editor v5.6 |
-| Drum Key | drumKeyRandomPan | `KEY(n) = 12469 + (n-1)*68 + 14` | Key1 `12483` / rel `+14` | Editor v5.6 |
-| Drum Key | drumKeyAlternatePan | `KEY(n) = 12469 + (n-1)*68 + 16` | Key1 `12485` / rel `+16` | Editor v5.6 |
-| Drum Key | drumKeyConnect | `KEY(n) = 12469 + (n-1)*68 + 22` | Key1 `12491` / rel `+22` | Editor v5.6 |
-| Drum Key | drumKeyLevel | `KEY(n) = 12469 + (n-1)*68 + 26` | Key1 `12495` / rel `+26` | Editor v5.6 |
-| Drum Key | drumKeyLevelVel | `KEY(n) = 12469 + (n-1)*68 + 28` | Key1 `12497` / rel `+28` | Editor v5.6 |
-| Drum Key | drumKeyTimeAttack | `KEY(n) = 12469 + (n-1)*68 + 30` | Key1 `12499` / rel `+30` | Editor v5.6 |
-| Drum Key | drumKeyTimeDecay1 | `KEY(n) = 12469 + (n-1)*68 + 32` | Key1 `12501` / rel `+32` | Editor v5.6 |
-| Drum Key | drumKeyTimeDecay2 | `KEY(n) = 12469 + (n-1)*68 + 34` | Key1 `12503` / rel `+34` | Editor v5.6 |
-| Drum Key | drumKeyLevelDecay1 | `KEY(n) = 12469 + (n-1)*68 + 36` | Key1 `12505` / rel `+36` | Editor v5.6 |
-| Drum Key | drumKeyCoarse | `KEY(n) = 12469 + (n-1)*68 + 38` | Key1 `12507` / rel `+38` | Editor v5.6 |
-| Drum Key | drumKeyFine | `KEY(n) = 12469 + (n-1)*68 + 40` | Key1 `12509` / rel `+40` | Editor v5.6 |
-| Drum Key | drumKeyPitchVel | `KEY(n) = 12469 + (n-1)*68 + 42` | Key1 `12511` / rel `+42` | Editor v5.6 |
-| Drum Key | drumKeyFilterCutoff | `KEY(n) = 12469 + (n-1)*68 + 44` | Key1 `12513` / rel `+44` | Editor v5.6 |
-| Drum Key | drumKeyFilterCutoffVel | `KEY(n) = 12469 + (n-1)*68 + 46` | Key1 `12515` / rel `+46` | Editor v5.6 |
-| Drum Key | drumKeyFilterResonance | `KEY(n) = 12469 + (n-1)*68 + 48` | Key1 `12517` / rel `+48` | Editor v5.6 |
-| Drum Key | drumKeyHpfCutoff | `KEY(n) = 12469 + (n-1)*68 + 50` | Key1 `12519` / rel `+50` | Editor v5.6 |
-| Drum Key | drumKeyEqType | `KEY(n) = 12469 + (n-1)*68 + 52` | Key1 `12521` / rel `+52` | Editor v5.6 |
-| Drum Key | drumKeyEqLowFreq | `KEY(n) = 12469 + (n-1)*68 + 56` | Key1 `12525` / rel `+56` | Editor v5.6 |
-| Drum Key | drumKeyEqLowGain | `KEY(n) = 12469 + (n-1)*68 + 58` | Key1 `12527` / rel `+58` | Editor v5.6 |
-| Drum Key | drumKeyEqHiFreq | `KEY(n) = 12469 + (n-1)*68 + 60` | Key1 `12529` / rel `+60` | Editor v5.6 |
-| Drum Key | drumKeyEqHiGain | `KEY(n) = 12469 + (n-1)*68 + 62` | Key1 `12531` / rel `+62` | Editor v5.6 |
+| drum_key_switch | `KEY(k) = 12469 + (k-1)*68 + 0` | Key1 `12469` / rel `+0` | 0/1 | ESP_VERIFIED |
+| reserved_must_be_0 | `KEY(k) = 12469 + (k-1)*68 + 2` | Key1 `12471` / rel `+2` | 0 | ESP_VERIFIED |
+| receive_note_off | `KEY(k) = 12469 + (k-1)*68 + 4` | Key1 `12473` / rel `+4` | 0/1 | ESP_OFFSET |
+| key_assign_mode | `KEY(k) = 12469 + (k-1)*68 + 6` | Key1 `12475` / rel `+6` | 0 Single, 1 Multi | ESP_OFFSET |
+| alternate_group | `KEY(k) = 12469 + (k-1)*68 + 8` | Key1 `12477` / rel `+8` |  | ESP_OFFSET |
+| waveform_number | `KEY(k) = 12469 + (k-1)*68 + 10` | Key1 `12479` / rel `+10` | u16, high byte 0–29 | ESP_VERIFIED |
+| pan | `KEY(k) = 12469 + (k-1)*68 + 12` | Key1 `12481` / rel `+12` | raw = v + 64 | ESP_VERIFIED |
+| random_pan | `KEY(k) = 12469 + (k-1)*68 + 14` | Key1 `12483` / rel `+14` | 0–127 | ESP_VERIFIED |
+| alternate_pan | `KEY(k) = 12469 + (k-1)*68 + 16` | Key1 `12485` / rel `+16` | raw = v + 64 | ESP_VERIFIED |
+| unnamed_field | `KEY(k) = 12469 + (k-1)*68 + 18` | Key1 `12487` / rel `+18` | 0–127 | ESP_OFFSET |
+| unnamed_field | `KEY(k) = 12469 + (k-1)*68 + 20` | Key1 `12489` / rel `+20` | default 64 | ESP_OFFSET |
+| drum_key_connect | `KEY(k) = 12469 + (k-1)*68 + 22` | Key1 `12491` / rel `+22` | 0 Thru, 1 InsA, 2 InsB | ESP_VERIFIED |
+| unnamed_field | `KEY(k) = 12469 + (k-1)*68 + 24` | Key1 `12493` / rel `+24` | default 64 | ESP_OFFSET |
+| level | `KEY(k) = 12469 + (k-1)*68 + 26` | Key1 `12495` / rel `+26` | 0–127 | ESP_VERIFIED |
+| level_velocity_sensitivity | `KEY(k) = 12469 + (k-1)*68 + 28` | Key1 `12497` / rel `+28` | raw = v + 64 | ESP_VERIFIED |
+| aeg_attack_time | `KEY(k) = 12469 + (k-1)*68 + 30` | Key1 `12499` / rel `+30` | 0–127 | ESP_VERIFIED |
+| aeg_decay_1_time | `KEY(k) = 12469 + (k-1)*68 + 32` | Key1 `12501` / rel `+32` | 0–127 | ESP_VERIFIED |
+| aeg_decay_2_time | `KEY(k) = 12469 + (k-1)*68 + 34` | Key1 `12503` / rel `+34` | 0–127 | ESP_VERIFIED |
+| aeg_decay_1_level | `KEY(k) = 12469 + (k-1)*68 + 36` | Key1 `12505` / rel `+36` | 0–127 | ESP_VERIFIED |
+| coarse_tune | `KEY(k) = 12469 + (k-1)*68 + 38` | Key1 `12507` / rel `+38` | raw = v + 64, 16–112 (±48) | ESP_VERIFIED |
+| fine_tune | `KEY(k) = 12469 + (k-1)*68 + 40` | Key1 `12509` / rel `+40` | raw = v + 64 | ESP_VERIFIED |
+| pitch_velocity_sensitivity | `KEY(k) = 12469 + (k-1)*68 + 42` | Key1 `12511` / rel `+42` | raw = v + 64 | ESP_VERIFIED |
+| filter_cutoff | `KEY(k) = 12469 + (k-1)*68 + 44` | Key1 `12513` / rel `+44` | u16 0–1023 (high byte 0–3) | ESP_VERIFIED |
+| filter_cutoff_velocity_sensitivity | `KEY(k) = 12469 + (k-1)*68 + 46` | Key1 `12515` / rel `+46` | raw = v + 64 | ESP_VERIFIED |
+| filter_resonance | `KEY(k) = 12469 + (k-1)*68 + 48` | Key1 `12517` / rel `+48` | 0–127 | ESP_VERIFIED |
+| hpf_cutoff | `KEY(k) = 12469 + (k-1)*68 + 50` | Key1 `12519` / rel `+50` | u16 0–1023 (high byte 0–3) | ESP_VERIFIED |
+| eq_type | `KEY(k) = 12469 + (k-1)*68 + 52` | Key1 `12521` / rel `+52` | 0–5 | ESP_VERIFIED |
+| eq_q | `KEY(k) = 12469 + (k-1)*68 + 54` | Key1 `12523` / rel `+54` | 0–31 | ESP_RANGE |
+| eq_low_frequency | `KEY(k) = 12469 + (k-1)*68 + 56` | Key1 `12525` / rel `+56` |  | ESP_VERIFIED |
+| eq_low_gain | `KEY(k) = 12469 + (k-1)*68 + 58` | Key1 `12527` / rel `+58` | 32–96 (±12 dB, 2.667 raw/dB) | ESP_VERIFIED |
+| eq_high_frequency | `KEY(k) = 12469 + (k-1)*68 + 60` | Key1 `12529` / rel `+60` | 131–241 | ESP_VERIFIED |
+| eq_high_gain | `KEY(k) = 12469 + (k-1)*68 + 62` | Key1 `12531` / rel `+62` | 32–96 (±12 dB, 2.667 raw/dB) | ESP_VERIFIED |
 
 ---
 
@@ -728,7 +745,7 @@ Part 1 begins at blob `6708`; Drum Key1 base `12469`, key stride `68`.
 | Part Portamento Time | `31 0p 00 +0x32` | `1p 00 03 00 +0x08` | Part rel `+220` | mapped | verified |
 | Part Portamento Mode | `31 0p 00 +0x33` | `1p 00 03 00 +0x0A` | Part rel `+222` | mapped enum | verified |
 
-**Korrigering:** Common `+41` är Assignable Switch, **inte Portamento**.
+Common `+41` är Assignable Switch; Performance Portamento Switch är Common `+29`.
 
 ---
 
@@ -791,7 +808,6 @@ ID   = 0x00400000 | (bank << 8) | slot
 | 512 | `0x00400400` |
 | 639 | `0x0040047F` |
 
-Old `rec[11]=index&0xff` and linear `0x00400000+index` logic is superseded.
 
 ### Tail
 

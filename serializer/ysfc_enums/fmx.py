@@ -25,18 +25,15 @@ def get_algorithm_label(algo_no):
     return f'Invalid({algo_no})'
 
 
-# OP Spectral Forms (verifierat strukturellt — namn från MODX-manualer)
+# OP Spectral Form (operator rel 14), uppmätt i ESP
 SPECTRAL_FORMS = {
-    0: 'Sin',
-    1: 'AC1',
-    2: 'AC2',
-    3: 'AC3',
-    4: 'AC4',
-    5: 'AC5',
-    6: 'AC6',
-    7: 'AC7',
-    8: 'AC8',
-    # Möjligen fler (kräver verifiering med skärmdumpar)
+    0: 'Sine',
+    1: 'All 1',
+    2: 'All 2',
+    3: 'Odd 1',
+    4: 'Odd 2',
+    5: 'Res 1',
+    6: 'Res 2',
 }
 
 

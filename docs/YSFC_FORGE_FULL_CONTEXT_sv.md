@@ -372,7 +372,7 @@ Så:
 - Part 3 Common: bytes 18231..23995
 - ...
 
-För en single-Part Performance finns bara Part 1. Engine-poolen börjar omedelbart efter Part Common(s).
+För en single-Part Performance finns bara Part 1. Motorpoolen börjar på S = 6701 + P·5765 − 6 (se 3.3).
 
 ## 2.5 Verifiering ★★★★★
 
@@ -399,68 +399,43 @@ I multi-part-filer lagras engine-data i en delad pool efter alla sub-blobs.
 
 ## 3.1 Pool layout
 
+Uppmätt i ESP (`ESP_ENGINE_REFERENCE_sv.md` §2): ett block per part i part-ordning. Varje block börjar med en `00`-byte (avslutningen av föregående struktur) följd av ett u32 big-endian magic-värde; ESP-rel 0 = blockstart + 5.
+
 ```
-[Engine 1 data][5b separator][Engine 2 data][5b separator]...[Engine M data]
-                                                              ↑
-                                                              ingen separator efter sista
+[00][u32 magic][motordata] [00][u32 magic][motordata] … [00]
 ```
 
-**Konstant:** `ENGINE_POOL_SEP_SIZE = 5`
+En Y2L-blob slutar med en `00` efter sista blocket. Ett ESP-state har dessutom utfyllnad till en 4-bytegräns och `00 00 00 00 01 00 00 00`.
 
-## 3.2 Engine-storlekar ★★★★★
+## 3.2 Blockstorlekar ★★★★★
 
-| Engine | Data-storlek | Pool-stride (med sep) |
-|---|---|---|
-| **AN-X** | 684 bytes | 689 |
-| **AWM2** | 2503 bytes | 2508 |
-| **FM-X** | 1143 bytes | 1148 |
-| **Drum** | 4963 bytes | 4968 |
+| Engine | Magic | Blockstorlek i poolen | Motordata (block − 5) |
+|---|---:|---:|---:|
+| **AN-X** | 110 | 689 | 684 |
+| **AWM2** | element-platser n (8–128) | 4 + 313·n (8 → 2508) | 313·n − 1 |
+| **FM-X** | 82 | 1148 | 1143 |
+| **Drum** | 73 | 4968 | 4963 |
 
-## 3.3 Pool start-adress
+## 3.3 Poolens startadress
 
 ```python
-ENGINE_POOL_BASE = 6701 + N_parts * 5765
+S = 6701 + P * 5765 - 6      # P = blob[6695]
 ```
 
-Där `N_parts` är antalet aktiva Parts. För en single-Part Performance börjar poolen direkt efter Part 1:s Common-block:
+En part: S = 12460, ESP-rel 0 = 12465. Multi/GM med 16 parter: S = 98935.
 
-```
-pool_start = 6701 + 1 * 5765 = 12466
-```
+## 3.4 Blockets början ★★★★★
 
-För en 16-part Multi/GM-fil:
+Blocket börjar `00` + u32 BE magic: AN-X `00 00 00 00 6E`, FM-X `00 00 00 00 52`, Drum `00 00 00 00 49`, AWM2 `00 00 00 00 08` (8 element-platser; 16/32/64/128 med fler). Magic-värdet är antalet element/keys respektive längden på det första delblocket.
 
-```
-pool_start = 6701 + 16 * 5765 = 99 141
-```
-
-## 3.4 Engine start-signaturer ★★★★★
-
-Varje engine-block börjar med en 5-byte header-signatur:
-
-```
-AWM2:  [01, 00, 00, 00, 28]          — sista byten 0x28 = 40 dec, marker
-AN-X:  [01, 00, 00, 00, 6E]          — sista byten 0x6E = 110 dec
-FM-X:  [01, 00, 00, 00, 52]          — sista byten 0x52 = 82 dec
-Drum:  [01, 00, 00, 00, 49]          — sista byten 0x49 = 73 dec
-```
-
-Sista byten i denna 5-byte header är engine-typ-magic-byten. Den kan användas för att identifiera engine för ett block vid skanning av poolen.
-
-## 3.5 Engine-pool adressering
-
-För Part N med engine-typ E:
+## 3.5 Adressering i poolen
 
 ```python
-# Engine-block för Part N börjar vid:
-engine_start_N = ENGINE_POOL_BASE + sum(
-    ENGINE_STRIDE[engine_of_part_k]
-    for k in range(1, N)
-)
-
-# (Ingen separator efter sista engine i poolen, men beräkningen använder
-#  fortfarande full stride för mellanliggande parts.)
+block_start(N) = S + sum(block_size(part k) for k in 1..N-1)
+esp_rel0(N)    = block_start(N) + 5
 ```
+
+`serializer/esp_layout.py`: `walk_engine_blocks(blob)` läser blockkedjan (blandade motorer och alla AWM2-elementantal) och `field_offset()` ger adressen till ett fält i en valfri part.
 
 ## 3.6 Multi-part "linked list"-pointer-modell ★★★★★
 
@@ -536,7 +511,7 @@ def read_subblob_pointer(blob, part_idx):
 |---|---:|---|
 | Performance Common (sub-blob 1) | 6701 bytes | Standard Performance Common |
 | 16 × Part Common (sub-blobs 2-17) | 5765 bytes vardera = 92240 bytes | Stride 5765 mellan parts |
-| Engine pool | ~42583 bytes | 15 × AWM2 (stride 2508) + 1 × Drum (4963) för Part 10 |
+| Engine pool | 42583 bytes | 15 × AWM2 (2508) + 1 × Drum (4968) from S = 98935, plus the closing `00` |
 | **DPFM total** | **141536 bytes** | Verifierat |
 
 **Empiriskt verifierat:**
@@ -840,9 +815,9 @@ Pattern: alla värden tillhör "8N − 1"-familjen (möjlig bit-mask). UI-funkti
 | 772 | audioInVarSend | direct | 0 |
 | 774 | audioInInsConnect | enum 1=A→B (default), 2=B→A | 1 |
 | 778 | audioInDryLevel | direct | 127 |
-| 780 | envFollowerGain | c64 | 64 (=0 dB) |
-| 782 | envFollowerAttack | direct | 16 |
-| 784 | envFollowerRelease | direct | 7 |
+| 130 | Master Effect Envelope Follower Gain | raw = 2·dB + 64 | 64 (=0 dB) |
+| 132 | Master Effect Envelope Follower Attack | 1 … 40 ms | |
+| 134 | Master Effect Envelope Follower Release | 10 … 680 ms | |
 
 **UI-aliasing:**
 - `blob[+766]` har två UI-labels — "Audio In Volume" och "EF AD Output Level". Samma fysiska byte.
@@ -944,9 +919,9 @@ Per-Part rel-offsets är **identiska över alla 16 parts** inom samma engine. Of
 | 6731 | 30 | **partMode** | enum 0=Internal, 1=External | 0 | ★★★★★ | `Test-AWM2_PartMode_External` |
 | 6732 | 31 | partKbdCtrlOn | bool | 1=ON | ★★★★★ | |
 | 6733 | 32 | **partMute** | bool | 0=unmuted | ★★★★★ | `TEST5R3-T5i-Part1-Mute-ON` |
-| 6734 | 33 | **partAudioInInsASw** | bool | 1=ON | ★★★★★ | `TEST5R3-T1a-AudioInsA-OFF` |
-| 6735 | 34 | **partAudioInInsBSw** | bool | 1=ON | ★★★★★ | `TEST5R3-T1b-AudioInsB-OFF` |
-| 6737 | 36 | partMSPartSwitch | bool | 1 | ★★★★★ | `MSMaster_verify` |
+| 6734 | 33 | **Insertion FX A Switch** | bool | 1=ON | ★★★★★ | `TEST5R3-T1a-AudioInsA-OFF` |
+| 6735 | 34 | **Insertion FX B Switch** | bool | 1=ON | ★★★★★ | `TEST5R3-T1b-AudioInsB-OFF` |
+| 6737 | 36 | Motion Seq Part Switch | bool | 1 | ★★★★★ | `MSMaster_verify` |
 | 6740 | 39 | partPortamentoOn | bool | 1=ON | ★★★★★ | |
 | 6743..6770 | 43..70 | **Receive Switches** (26 st) | bool block | mest 1=ON | ★★★★★ | Se sektion 6 (AWM2-) |
 | 6775 | 74 | **partPgmChangeSw** (ext-only) | bool | 1=ON | ★★★★★ | `Test-AWM2_PgmChange-toggle_Off` |
@@ -1109,150 +1084,114 @@ def get_part_common_field(sub_blob_start, field_name):
     return sub_blob_start + PART_COMMON_REL[field_name + '_rel']
 ```
 
-## 5.2 Part LFO (FM-X) ★★★★★
+## 5.2 Part LFO (alla motorer) ★★★★★
 
-FM-X har separat LFO-mappning per part:
+Part-LFO:n ligger i Part Common och har samma adresser för AWM2, FM-X, AN-X och Drum.
 
-| abs (Part 1) | Fält | Encoding | Default |
-|---|---|---|---|
-| 6770 | fmxPartLfoTempoSync | bool | 0=Off |
-| 6771 | fmxPartLfoLoop | bool INVERTED (0=On, 1=Off) | 0=On |
-| 7199 | fmxPartLfoPhase | enum 0=0°,1=90°,2=120°,3=180°,4=240°,5=270° | 0 |
-| 7201 | fmxPartLfoWave | enum 0..12 (Triangle..User) | 0=Triangle |
-| 7203 | fmxPartLfoSpeed | direct | 32 |
-| 7205 | fmxPartLfoTempoNote | raw = list_idx + 5 | 11 (=1/4) |
-| 7207 | fmxPartLfoDelay | direct | 0 |
-| 7209 | fmxPartLfoFadeIn | direct | 0 |
-| 7211 | fmxPartLfoHold | direct | 127 |
-| 7213 | fmxPartLfoFadeOut | direct (center=64) | 64 |
-| 7215 | fmxPartLfoKeyOnReset | enum 0=Off,1=Each,2=1st | 2 |
-| 7217 | fmxPartLfoDest1 | enum | 2 |
-| 7219 | fmxPartLfoDest1Depth | direct | 0 |
-| 7221 | fmxPartLfoDest2 | enum | 4 |
-| 7223 | fmxPartLfoDest2Depth | direct | 0 |
-| 7225 | fmxPartLfoDest3 | enum | 4 |
-| 7227 | fmxPartLfoDest3Depth | direct | 0 |
-| 7265 | fmxPartLfoRandomSpeed | direct | 0 |
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6770 | 69 | 1 | LFO Tempo Sync | OFF … ON | 0=OFF, 1=ON |
+| 6771 | 70 | 1 | LFO Loop Switch | Loop on … Loop off | 0=Loop on, 1=Loop off |
+| 7199 | 498 | 1 | LFO Phase | 0° … 270° | 0=0°, 1=90°, 2=120°, 3=180°, 4=240°, 5=270° |
+| 7201 | 500 | 1 | LFO Wave | Triangle … User | enum 0=Triangle … 12=User |
+| 7203 | 502 | 1 | LFO Speed | 0 … 63 | raw = v |
+| 7205 | 504 | 1 | LFO Tempo Speed | 1/16 … 1/4 x 64 | enum 5=1/16 … 24=1/4 x 64 |
+| 7207 | 506 | 1 | LFO Delay Time | 0 … 127 | raw = v |
+| 7209 | 508 | 1 | LFO Fade In Time | 0 … 127 | raw = v |
+| 7211 | 510 | 1 | LFO Hold Time | 0 … Hold | enum 0=0 … 127=Hold |
+| 7213 | 512 | 1 | LFO Fade Out Time | 0 … 127 | raw = v |
+| 7215 | 514 | 1 | LFO Key On Reset | Off … 1st-On | 0=Off, 1=Each-On, 2=1st-On |
+| 7265 | 564 | 1 | LFO Random Speed Depth | 0 … 127 | raw = v |
 
-**FMX LFO TempoNote-tabell:**
+Destinationer (rel +516 … +526, inte ESP-parametrar): destination n på rel `+516 + 4·(n−1)`, djup på `+518 + 4·(n−1)`. FM-X-specifika destinationer: 70 = Pan, 72 = Filter Cutoff, 74 = Feedback, 75 = Op Freq, 77 = Op Detune, 78 = Op Level.
 
-```
-raw=5:1/16, 6:1/8Tri, 7:1/16Dot, 8:1/8, 9:1/4Tri, 10:1/8Dot,
-raw=11:1/4 (default), 12:1/2Tri, 13:1/4Dot, 14:1/2, 15:WholeTri, 16:1/2Dot,
-raw=17:1/4×4, 18:1/4×5, 19:1/4×6, 20:1/4×7, 21:1/4×8, 22:1/4×16,
-raw=23:1/4×32, 24:1/4×64
-```
+## 5.3 Part envelope follower och mixer ★★★★★
 
-**FMX LFO Destinations** (verifierade subset):
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6831 | 130 | 1 | Volume | 0 … 127 | raw = v |
+| 6833 | 132 | 1 | Pan | L63 … R63 | raw = v +64 |
+| 6835 | 134 | 1 | Reverb Send | 0 … 127 | raw = v |
+| 6837 | 136 | 1 | Variation Send | 0 … 127 | raw = v |
+| 6839 | 138 | 1 | Dry Level | 0 … 127 | raw = v |
+| 6841 | 140 | 1 | Envelope Follower Gain | -24.0dB … 24.0dB | raw = 2·v +64 |
+| 6843 | 142 | 1 | Envelope Follower Attack | 1ms … 40ms | ESP-tabell |
+| 6845 | 144 | 1 | Envelope Follower Release | 10ms … 680ms | ESP-tabell |
 
-```
-70 = Pan          ★★★★★
-72 = FilterCutoff ★★★★★
-74 = Feedback     ★★★★★
-75 = OpFreq       ★★★★★
-77 = OpDetune     ★★★★★
-78 = OpLevel      ★★★★★
-71 = SecondLfoSpeed  (UI-deduced ★★★☆☆)
-73 = Resonance       (UI-deduced ★★★☆☆)
-76 = OpSpectral      (UI-deduced ★★★☆☆)
-```
+## 5.4 Part Motion Sequencer och Assignable Knobs ★★★★★
 
-## 5.3 Part 2nd LFO (FM-X) ★★★★★
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6871 | 170 | 2 | Assignable Knob 1 Value | 0 … 1023 | raw = v |
+| 6873 | 172 | 2 | Assignable Knob 2 Value | 0 … 1023 | raw = v |
+| 6875 | 174 | 2 | Assignable Knob 3 Value | 0 … 1023 | raw = v |
+| 6877 | 176 | 2 | Assignable Knob 4 Value | 0 … 1023 | raw = v |
+| 6879 | 178 | 2 | Assignable Knob 5 Value | 0 … 1023 | raw = v |
+| 6881 | 180 | 2 | Assignable Knob 6 Value | 0 … 1023 | raw = v |
+| 6883 | 182 | 2 | Assignable Knob 7 Value | 0 … 1023 | raw = v |
+| 6885 | 184 | 2 | Assignable Knob 8 Value | 0 … 1023 | raw = v |
+| 6889 | 188 | 1 | Motion Seq Amplitude | -127 … +127 | raw = v +128 |
+| 6891 | 190 | 1 | Motion Seq Pulse Shape | -100 … +100 | raw = 0.5·v +64 |
+| 6893 | 192 | 1 | Motion Seq Smooth | -127 … +127 | raw = v +128 |
+| 6895 | 194 | 1 | Motion Seq Random | 0 … 127 | raw = v |
 
-| abs (Part 1) | Fält | Encoding | Default |
-|---|---|---|---|
-| 12509 | fmxPart2ndLfoWave | enum 0..12 | 0 |
-| 12511 | fmxPart2ndLfoSpeedNormal | direct | 30 |
-| 12513 | fmxPart2ndLfoPhase | enum 0=0°,1=90°,2=180°,3=270°,4=360° | 0 |
-| 12515 | fmxPart2ndLfoDelay | direct | 0 |
-| 12517 | fmxPart2ndLfoKeyOnReset | bool | 0 |
-| 12519..12523 | 2nd LFO Global Mod Depths | u8 ×3 (Pitch/Amp/Filter) | 0,0,0 |
-| 12529 | fmxPart2ndLfoExtended | bool | 1=ON |
-| 12531 | fmxPart2ndLfoSpeedExtended | direct | 60 |
+## 5.5 Part AEG / FEG / filter-offsets (alla motorer) ★★★★★
 
-Filter Mod är GLOBAL ONLY (ingen per-OP).
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6849 | 148 | 1 | AEG Attack Time | -64 … +63 | raw = v +64 |
+| 6851 | 150 | 1 | AEG Decay Time | -64 … +63 | raw = v +64 |
+| 6853 | 152 | 1 | AEG Sustain Level | -64 … +63 | raw = v +64 |
+| 6855 | 154 | 1 | AEG Release Time | -64 … +63 | raw = v +64 |
+| 6857 | 156 | 1 | FEG Attack Time | -64 … +63 | raw = v +64 |
+| 6859 | 158 | 1 | FEG Decay Time | -64 … +63 | raw = v +64 |
+| 6861 | 160 | 1 | FEG Sustain Level | -64 … +63 | raw = v +64 |
+| 6863 | 162 | 1 | FEG Release Time | -64 … +63 | raw = v +64 |
+| 6865 | 164 | 1 | FEG Depth | -64 … +63 | raw = v +64 |
+| 6867 | 166 | 1 | Filter Cutoff Frequency | -64 … +63 | raw = v +64 |
+| 6869 | 168 | 1 | Filter Resonance/Width | -64 … +63 | raw = v +64 |
 
-## 5.4 Part PEG (FM-X) ★★★★★
-
-| abs (Part 1) | Fält | Encoding | Default |
-|---|---|---|---|
-| 12477 | fmxPegPitchVelSens | c64 | 64 |
-| 12479 | fmxPegRandomPitch | direct | 0 |
-| 12481 | fmxPegPitchKeyFollow | keyfollow% | 96 (=100%) |
-| 12483 | fmxPegCenterKey | MIDI note (C-2=0) | 60 (=C3) |
-| 12485 | fmxPegInitialLevel | c50 | 50 |
-| 12487 | fmxPegAttackLevel | c50 | 50 |
-| 12489 | fmxPegDecay1Level | c50 | 50 |
-| 12491 | fmxPegDecay2Level | c50 | 50 |
-| 12493 | fmxPegReleaseLevel | c50 | 50 |
-| 12495 | fmxPegAttackTime | direct | 0 |
-| 12497 | fmxPegDecay1Time | direct | 0 |
-| 12499 | fmxPegDecay2Time | direct | 0 |
-| 12501 | fmxPegReleaseTime | direct | 0 |
-| 12503 | fmxPegDepthVelSens | direct | 0 |
-| 12505 | fmxPegDepth | enum [8oct, 2oct, 1oct, 0.5oct] | 0=8oct |
-| 12507 | fmxPegTimeKeySens | direct | 0 |
-
-## 5.5 Part AEG / FEG (engine-oberoende, AN-X/FM-X/AWM2) ★★★★★
-
-| abs (Part 1) | Fält | Encoding | Default |
-|---|---|---|---|
-| 6849 | partAegAttack | c64 | 64 (=UI 0) |
-| 6851 | partAegDecay | c64 | 64 |
-| 6853 | partAegSustain | c64 | 64 |
-| 6855 | partAegRelease | c64 | 64 |
-
-**OBS:** Engine-specifika filter/EG-fält ligger i engine-data, inte i Part Common.
+Motorspecifika envelopes och filter ligger i motorblocket (§10–13).
 
 ## 5.6 Part Pitch Bend / Detune / Note Shift ★★★★★
 
-| abs (Part 1) | Fält | Encoding | Default | Range |
-|---|---|---|---|---|
-| 6913 | partPitchBendRangeUpper | c64 | 66 (=+2) | 16..88 (-48..+24) |
-| 6915 | partPitchBendRangeLower | c64 | 62 (=-2) | 16..88 |
-| 6917 | partDetune | c128 (1 cent/raw) | 128 (=0 Hz) | bredd ej fastställd |
-| 6919 | partNoteShift | c64 | 64 (=0 semitones) | 1..127 |
-
-**TEST-PB-serien:**
-- `TEST-PB0.Y2L`: 66→64 (UI 0)
-- `TEST-PB+24.Y2L`: 66→88 (UI +24)
-- `TEST-PB-24.Y2L`: 66→40 (UI −24)
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6917 | 216 | 1 | Detune | -12.8Hz … +12.7Hz | raw = 10·v +128 |
+| 6919 | 218 | 1 | Note Shift | -48 … +48 | raw = v +64 |
+| 6913 | 212 | 1 | Pitch Bend Range Upper (inte ESP-parameter) | | raw = halvtoner + 64 |
+| 6915 | 214 | 1 | Pitch Bend Range Lower (inte ESP-parameter) | | raw = halvtoner + 64 |
 
 ## 5.7 Part 3-band EQ ★★★★★
 
-| abs (Part 1) | rel_part | Fält | Encoding | Default |
-|---|---|---|---|---|
-| 6939 | 231 | part3bandLowFreq | u8 freq-index | 54 (~62.5 Hz) |
-| 6941 | 233 | part3bandLowGain | c64 ±24 dB | 64 |
-| 6943 | 235 | part3bandMidFreq | u8 freq-index | 141 (~675 Hz) |
-| 6945 | 237 | part3bandMidGain | c64 | 64 |
-| 6947 | 239 | part3bandMidQ | direct | 0 (UI shows 0.7) |
-| 6949 | 241 | part3bandHighFreq | u8 freq-index | 231 (~7.4 kHz) |
-| 6951 | 243 | part3bandHighGain | c64 | 64 |
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6939 | 238 | 1 | 3-band EQ Low Frequency | 50.1Hz … 2.00kHz | ESP-tabell |
+| 6941 | 240 | 1 | 3-band EQ Low Gain | -12.00dB … +12.00dB | raw = 2.6667·v +64 |
+| 6943 | 242 | 1 | 3-band EQ Mid Frequency | 139.7Hz … 10.1kHz | ESP-tabell |
+| 6945 | 244 | 1 | 3-band EQ Mid Gain | -12.00dB … +12.00dB | raw = 2.6667·v +64 |
+| 6947 | 246 | 1 | 3-band EQ Mid Q | 0.7 … 10.3 | raw = 3.2218·v -2.2502 |
+| 6949 | 248 | 1 | 3-band EQ High Frequency | 503.8Hz … 14.0kHz | ESP-tabell |
+| 6951 | 250 | 1 | 3-band EQ High Gain | -12.00dB … +12.00dB | raw = 2.6667·v +64 |
 
-**OBS — Freq ligger FÖRE Gain** (omvänd ordning från Master EQ).
+## 5.8 Part 2-band EQ, legato och insertion-routing ★★★★★
 
-UI har bara EN Q-kontroll (Mid Q). Low och High är shelf-typer utan Q.
-
-**Side-effect:** Första edit triggar `blob[+6847] = 0 → 127` (trolig "Part EQ enabled"-flag).
-
-## 5.8 Part 2-band EQ ★★★★★
-
-Helt symmetrisk 8-byte stride per band.
-
-| abs (Part 1) | rel_part | Fält | Encoding | Default |
-|---|---|---|---|---|
-| 6953 | 245 | part2bandEq1Type | enum 0=Thru, 3=LowShelf, 5=Peak/Dip | 0 (→5 vid edit) |
-| 6955 | 247 | part2bandEq1Freq | logaritmisk ~24 raw/oct | 48 |
-| 6957 | 249 | part2bandEq1Gain | c64 (raw = 64 + UI_dB × 2) | 64 |
-| 6959 | 251 | part2bandEq1Q | direct (raw = UI_Q × 10, Peak only) | 1 |
-| 6961 | 253 | part2bandEq2Type | enum | 0 (→5 vid edit) |
-| 6963 | 255 | part2bandEq2Freq | logaritmisk | 48 |
-| 6965 | 257 | part2bandEq2Gain | c64 | 64 |
-| 6967 | 259 | part2bandEq2Q | direct | 1 |
-| 6969 | 261 | partOutputLevel | c64 (raw = 64 + UI_dB × 2) | 64 |
-
-**Designinsikt:** Type-flag (6953 / 6961) sätts till 5 vid första edit i respektive band (EQ aktiverad-indikator).
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 6931 | 230 | 1 | Legato Slope | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 6935 | 234 | 1 | Ins to Reverb Send Level | 0 … 127 | raw = v |
+| 6937 | 236 | 1 | Ins to Variation Send Level | 0 … 127 | raw = v |
+| 6953 | 252 | 1 | 2-band EQ 1 Type | Thru … Peak/Dip | 0=Thru, 1=LPF, 2=HPF, 3=Low Shelf, 4=Hi Shelf, 5=Peak/Dip |
+| 6955 | 254 | 1 | 2-band EQ 1 Frequency | 63.0Hz … 18.0kHz | ESP-tabell |
+| 6957 | 256 | 1 | 2-band EQ 1 Gain | -12.0dB … +12.0dB | raw = 2·v +64 |
+| 6959 | 258 | 1 | 2-band EQ 1 Q | 0.1 … 12.0 | raw = 10·v |
+| 6961 | 260 | 1 | 2-band EQ 2 Type | Thru … Peak/Dip | 0=Thru, 1=LPF, 2=HPF, 3=Low Shelf, 4=Hi Shelf, 5=Peak/Dip |
+| 6963 | 262 | 1 | 2-band EQ 2 Frequency | 63.0Hz … 18.0kHz | ESP-tabell |
+| 6965 | 264 | 1 | 2-band EQ 2 Gain | -12.0dB … +12.0dB | raw = 2·v +64 |
+| 6967 | 266 | 1 | 2-band EQ 2 Q | 0.1 … 12.0 | raw = 10·v |
+| 6969 | 268 | 1 | 2-band EQ Output Level | -12.0dB … +12.0dB | raw = 2·v +64 |
+| 6971 | 270 | 1 | Insertion-A Side Chain Part | Part 1 … Off | enum 0=Part 1 … 127=Off |
+| 6973 | 272 | 1 | Insertion-B Side Chain Part | Part 1 … Off | enum 0=Part 1 … 127=Off |
 
 ## 5.9 Arp Common ★★★★★
 
@@ -1888,955 +1827,482 @@ för båda funktionerna). `abs 7097` delas med "Arp Unit".
 
 # 10. Engine-data: AN-X ★★★★★
 
-**Engine-storlek:** 684 bytes (689 i pool med separator).
-**Pool-bas (Part 1, solo):** abs 12466 (= efter sub-blob 2's 5765 + 0 sep).
-
-För Part N i multi-part-fil: se sektion 3 (engine-pool adressering).
-
-## 10.1 OSC1 / OSC2 / OSC3 — stride 125 ★★★★★
+Uppmätt i ESP (`ESP_ENGINE_REFERENCE_sv.md` §6). Block 689 byte, magic 110. abs-värdena gäller Part 1 i en enparts-performance (ESP-rel 0 = 12465); andra parter: `esp_layout.field_offset()`.
 
 ```
-ANX_OSC1_BASE = 12638   # Part 1, solo
-ANX_OSC_STRIDE = 125
-ANX_OSC2_BASE = 12763 = 12638 + 125
-ANX_OSC3_BASE = 12888 = 12638 + 250
+u32 110 | 110 B pre-oscillator                                       rel 0–109
+u32 3   | 3 × oscillator: u32 39 | 39 flags | u32 78 | 78 B data      O1 data rel 161 (abs 12626), stride 125
+u32 2   | 2 × filter:     u32 39 | 39 flags | u32 30 | 30 B data      F1 data rel 540 (abs 13005), stride 77
+u32 34  | 34 B modifier                                                 data rel 651–684 (abs 13116)
 ```
 
-**Per-OSC layout:**
-
-| OSC1 abs | Fält | Encoding | Default | Status |
-|---|---|---|---|---|
-| 12626 | (Wave område) | — | — | (Wave/Octave börjar lite tidigare) |
-| 12626 | anxOsc1Wave | enum 0..4 (Saw, Sq, ...) | 0 | ★★★★★ |
-| 12628 | anxOsc1Octave | enum 0..6 | 3 (=8') | ★★★★★ |
-| 12630..12631 | anxOsc1Pitch | u16le c504 (cents) | 504 | ★★★★★ |
-| 12632..12633 | anxOsc1PitchEGDepth | u16le c247 | 247 | ★★★★★ |
-| 12634..12635 | anxOsc1PitchEGDepthVelSens | u16le c256 | 256 | ★★★☆☆ |
-| 12636..12637 | anxOsc1PitchLFODepth | u16le c247 | 247 | ★★★★★ |
-| 12638..12639 | anxOsc1SelfSyncPitch | u16le direct | 0 | ★★★☆☆ |
-| 12640..12641 | anxOsc1SelfSyncVelSens | u16le c256 | 256 | ★★★★★ |
-| 12642..12643 | anxOsc1SelfSyncPitchEGDepth | u16le (raw = UI + 256) | 256 | ★★★★★ |
-| 12644..12645 | anxOsc1SelfSyncLFODepth | u16le c256 | 256 | ★★★★★ |
-| 12646 | anxOsc1PulseWidth | u8 (raw = round(pct × 256/100)) | 128 (=50%) | ★★★★★ |
-| 12646..12647 | anxOsc1PulseWidthVelSens | u16le c256 | 256 | ★★★☆☆ |
-| 12650..12651 | anxOsc1PulseWidthEGDepth | u16le c256 | 256 | ★★★★★ |
-| 12652..12653 | anxOsc1PulseWidthLFODepth | u16le c128 | 128 | ★★★★★ |
-| 12654..12655 | anxOsc1WaveShaper | u16le direct | 0 | ★★★★★ |
-| 12656 | anxOsc1WaveShaperVelSens | u8 direct | 0 | ★★★★★ |
-| 12658 | anxOsc1ShaperEGDepth | u8 c128 (0x80+n) | 128 | ★★★★★ |
-| 12660 | anxOsc1ShaperLFODepth | u8 c128 | 128 | ★★★★★ |
-| 12664 | anxOsc1FMLevelVel | direct | 0 | ★★★★★ |
-| 12666 | anxOsc1RingMod3 | direct | 0 | ★★★★★ |
-| 12672 | anxOsc1KeyOnReset / Invert | bool | varies | ★★★★★ |
-| 12674..12675 | anxOsc1Level | u16le | 0 | ★★★★★ |
-
-**OSC1 EG (separat sub-tabell):**
-
-| abs | Fält | Encoding | Default |
-|---|---|---|---|
-| 12678..12679 | anxOsc1EGAttackTime | u16le | 0 |
-| 12680..12681 | anxOsc1EGDecayTime | u16le | 160 |
-| 12682..12683 | anxOsc1EGSustainLevel | u16le | 0 |
-| 12684..12685 | anxOsc1EGReleaseTime | u16le | 160 |
-
-OSC2 stride = OSC1 + 125. OSC3 stride = OSC1 + 250.
-
-## 10.2 AN-X Filter 1 (abs 13005..13027) ★★★★★
-
-Komplett mappad.
-
-| Abs | Fält | Encoding | Default |
-|---|---|---|---|
-| 13005 | filter1_type | enum | 1 (LPF12=3 verifierad) |
-| 13007 | filter1_cutoff_lo | u16le | 255 (max default) |
-| 13008 | filter1_cutoff_hi | u8 | 3 |
-| 13009 | filter1_cutoff_vel | u8 | 0 |
-| 13011 | filter1_feg_depth_lo | u16le | 0 |
-| 13013 | filter1_feg_depth_vel | u8 | 0 |
-| 13017 | filter1_cutoff_key | u8 | 0 |
-| 13019 | filter1_resonance | u8 | 0 |
-| 13021 | filter1_resonance_vel | u8 | 0 |
-| 13023 | filter1_drive | u8 | 0 |
-| 13025 | filter1_drive_vel | u8 | 0 |
-| 13027 | filter1_out_level | u8 c64 | 64 (=0 dB) |
-
-## 10.2b AN-X Filter 2 (abs 13084..13104) ★★★★★
-
-| Abs | Fält | Encoding | Default |
-|---|---|---|---|
-| 13081 | (pad/marker före filter2_type, default 30) | [INTERN] | 30 |
-| 13082 | filter2_type | enum | 5 (HPF24) — ★★★★★ UI-bekräftat (ANX bild 6: Filter 2 Type default HPF24) + cross-map ANX_FILTER +6708 |
-| 13084 | filter2_cutoff_lo | u16le | 0 |
-| 13086 | filter2_cutoff_vel | u8 | 0 |
-| 13088 | filter2_feg_depth_lo | u16le | 0 |
-| 13090 | filter2_feg_depth_vel | u8 | 0 |
-| 13092 | filter2_lfo_depth_lo | u16le | 0 |
-| 13094 | filter2_cutoff_key | u8 | 0 |
-| 13096 | filter2_resonance | u8 | 0 |
-| 13098 | filter2_resonance_vel | u8 | 0 |
-| 13100 | filter2_drive | u8 | 0 |
-| 13102 | filter2_drive_vel | u8 | 0 |
-| 13104 | filter2_out_level | u8 c64 | 64 |
-
-### AN-X Filter-trailers — STÄNGDA som [INTERN] ★★★★★
-
-Direkt efter Filter1 out_level (abs 13027) och Filter2 out_level (abs 13104) ligger 3 byten per filter med default 127. **Bekräftat icke-UI-fält** via passiv skanning av hela AN-X-testkorpusen.
-
-| Filter1 abs | Filter2 abs | Filter1-rel | Filter2-rel | Default | Status |
-|---:|---:|---:|---:|---:|---|
-| 13029 | 13106 | +24 | +24 | 127 | [INTERN] |
-| 13031 | 13108 | +26 | +26 | 127 | [INTERN] |
-| 13033 | 13110 | +28 | +28 | 127 | [INTERN] |
-
-**Bevisföring:**
-
-Av **537 verkliga single-edit-testfiler** i AN-X-korpusen (filer med ≤3 byten ändrade utöver standardnoise), ändrade **INGEN** någon av de 6 trailer-byten. Endast multi-edit-filer (>50 byten ändrade — strukturella rekonstruktioner snarare än single-edits) påverkar trailer-byten. Detta är **definitivt bevis** att de inte är direkt-UI-mappade.
-
-**Möjliga interna funktioner:**
-
-- Reserved space för framtida firmware-utökningar
-- Internal calibration constants
-- ESP Plugin "scratch buffer" som regenereras vid load
-
-**Praktisk implementation:**
-
-- LÄSNING: Ignorera
-- SKRIVNING: Skriv värdet 127 (säkert default)
-- Klassificering: [INTERN] (samma kategori som AWM2 rel +312 inter-element separator)
-
-## 10.3 AN-X WaveFolder + Mod EG + Mod LFO ★★★★★ 
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 13116 | wavefolder_amount | u8 | 0 | UI: Modifier > Folder > Wave Folder |
-| 13118 | wavefolder_vel | u8 | 0 | UI: Modifier > Folder > Folder/Vel |
-| 13120 | wavefolder_eg_depth | u16le? | 128 (lo) | ★★★★★ UI-bekräftat (ANX bild 5: Modifier > EG Depth) + cross-map ANX_MODIFIER +6708 |
-| 13122 | modlfo_depth | u8 c128 | 128 | ★★★★★ UI: Modifier > LFO > LFO Depth. Binärverifierat med Test-ANX-Mod_LFO_Depth_50.Y2L (50 → 178 i c128). ANX_MODIFIER:s alternativnamn "anxWaveFolderLFODepth" refererar till samma byte — ej separat fält. |
-| 13124 | wavefolder_texture | u16le? | 128 (lo) | ★★★★★ UI-bekräftat (ANX bild 5: Modifier > Folder > Texture) + cross-map ANX_MODIFIER +6708 |
-| 13126 | wavefolder_type | enum | 1 | Hard=1, Soft=0. UI: Modifier > Folder > Type |
-| 13128 | modeg_attack | u8 | 0 | UI: Modifier > EG > Attack |
-| 13130 | modeg_decay | u8 | 160 | UI: Modifier > EG > Decay |
-| 13132 | modeg_sustain | u8 | 0 | UI: Modifier > EG > Sustain |
-| 13134 | modeg_release | u8 | 160 | UI: Modifier > EG > Release |
-| 13138 | modlfo_wave | enum | 2 | Triangle=2, Square=1. UI: Modifier > LFO > Wave |
-| 13140 | modlfo_speed_lo | u16le | 208 | UI: Modifier > LFO > Speed |
-| 13146 | modlfo_delay | u8 | 0 | UI: Modifier > LFO > Delay |
-| 13148 | modlfo_fadein | u8 | 0 | UI: Modifier > LFO > Fade In |
-
-Modifier-fliken har **endast EN** "LFO Depth"-knapp (abs 13122) — det finns ingen separat byte för "Wave Folder LFO Depth".
-
-## 10.4 AN-X Pre-OSC (Part Settings, Pitch LFO, Filter LFO, Amp + Amp LFO) ★★★★★
-
-**STORT UTÖKAD ** — 27 nya fält identifierade och mappade.
-
-### Part Settings (Pre-OSC topp):
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12467 | alternate_pan_anx | u8 c64 | 64 | AlternatePan R50 → 114 |
-| 12469 | scaling_pan_anx | u8 c64 | 64 | ScalingPan 50 → 114 |
-| 12477 | unison_voices | u8 enum | 0 | Off=0, 2=1, 4=2 |
-| 12479 | unison_detune | u8 | 0 | |
-| 12481 | unison_spread | u8 | 0 | |
-| 12485 | osc_reset_mode | u8 enum | 0 | Off=0, Phase=1, Tune=2, Full=3 |
-| 12487 | voltage_drift | u8 | 64 | |
-| 12489 | ageing | u8 | 100 | +50 → 150 |
-
-### Pitch LFO + PEG-block (12499-12511):
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12499 | peg_time_vel | u8 | 0 | |
-| 12503 | pitch_lfo_speed_lo | u16le | 208 | |
-| 12507 | pitch_lfo_phase | u8 enum | 0 | **16-step enum** 0..15, ~22.5° per steg |
-| 12509 | pitch_lfo_delay | u8 | 0 | |
-| 12511 | pitch_lfo_fadein | u8 | 0 | |
-
-### FEG-block (12521-12529) — preliminärt:
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12521 | feg_attack | u8 | 0 | preliminär — inte verifierat  |
-| 12529 | feg_time_vel | u8 | 0 | preliminär |
-
-### Filter LFO-block (12531-12541) — KOMPLETT NY:
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12531 | filter_lfo_wave | u8 enum | 2 | Triangle=2, Square=1 |
-| 12533 | filter_lfo_speed_lo | u16le | 208 | |
-| 12537 | filter_lfo_phase | u8 enum | 0 | 16-step enum |
-| 12539 | filter_lfo_delay | u8 | 0 | |
-| 12541 | filter_lfo_fadein | u8 | 0 | |
-
-### Amp-block (12543-12551) — KOMPLETT NY:
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12543 | amp_level | u16le | 431 | default 431 lo+hi|
-| 12545 | amp_level_vel | u8 | 0 | +50 → 50 |
-| 12547 | amp_lfo_depth | u8 c128 | 128 | LFO Depth +50 → 178 |
-| 12549 | amp_level_key | u8 | 0 | +50 → 50 |
-| 12551 | amp_drive | u8 | 0 | 50.25dB → 67, ~0.75dB/unit |
-
-### Amp AEG (12553-12561):
-
-| Abs | Fält | Encoding | Default |
-|---|---|---|---|
-| 12553 | amp_aeg_attack | u8 | 0 |
-| 12555 | amp_aeg_decay | u8 | 160 |
-| 12557 | amp_aeg_sustain_lo | u16le | 511 (max) |
-| 12559 | amp_aeg_release | u8 | 115 |
-| 12561 | aeg_time_vel_lo | u16le ± | 0 |
-
-### Amp LFO-block (12563-12573) — KOMPLETT NY:
-
-| Abs | Fält | Encoding | Default | Notering |
-|---|---|---|---|---|
-| 12563 | amp_lfo_wave | u8 enum | 2 | Triangle=2, Square=1 |
-| 12565 | amp_lfo_speed_lo | u16le | 208 | |
-| 12569 | amp_lfo_phase | u8 enum | 0 | 16-step enum |
-| 12571 | amp_lfo_delay | u8 | 0 | |
-| 12573 | amp_lfo_fadein | u8 | 0 | |
-
-### AN-X har FYRA LFO-system :
-
-1. **Pitch LFO** (Pre-OSC 12499-12511, Speed=12503) — modulerar pitch
-2. **Filter LFO** (Pre-OSC 12531-12541, Speed=12533) — modulerar Filter1/Filter2 cutoff
-3. **Amp LFO** (Pre-OSC 12563-12573, Speed=12565) — modulerar amp
-4. **Mod LFO** (Post-OSC3, Speed=13140) — matrix-baserad till 3 destinations
-
-Alla 4 har: Wave, Speed (u16le), Phase, Delay, Fade In.
-Filter1/Filter2 har individuella LFO Depth-fält (abs 13015 / 13092).
-
-### Pitch LFO Phase enum-skillnad mot AWM2:
-
-- AWM2 LFO Element Matrix Phase: 6 steg (0=0°, 1=90°, 2=120°, 3=180°, 4=240°, 5=270°)
-- AN-X Pitch/Filter/Amp LFO Phase: **16 steg** (0..15) med 22.5° per steg
-  - 90° → enum 4
-  - 180° → enum 8
-  - 270° → enum 12
-  - 315° → enum 14
-
-## 10.5 AN-X OSC-struktur (stride 125) ★★★★★
-
-**KRITISK KORRIGERING:** Stride är **125 bytes**, inte 124. OSC-baser:
-- OSC1 = 12631 (oförändrad)
-- OSC2 = **12756** (KORRIGERING från 12755)
-- OSC3 = **12881** (KORRIGERING från 12880)
-
-Verifierat med.
-
-| Rel | Fält | Encoding | Default |
-|---:|---|---|---|
-| 0 | osc_pitch | u8 | 1 |
-| 1 | osc_peg_depth_lo | u8 | 247 |
-| 3 | osc_peg_depth_vel | u8 | 0 |
-| 5 | osc_pitch_lfo_depth_lo | u8 | 247 |
-| 9 | osc_sync_pitch_vel | u8 | 0 |
-| 11 | osc_eg_depth_sync | u8 | 0 |
-| 13 | osc_lfo_sync_depth | u8 | 0 |
-| 15 | osc_pulse_width | u8 c128 | 128 |
-| 19 | osc_eg_depth_pulse_width | u16le c128 | 128 |
-| 21 | osc_lfo_depth_pulse_width | u16le c128 | 128 |
-| 25 | osc_wave_shaper_vel | u8 | 0 |
-| 27 | osc_shaper_eg_depth | u16le c128 | 128 |
-| 29 | osc_shaper_lfo_depth | u16le c128 | 128 |
-| 31 | osc_fm_ringmod | u8 | 0 |
-| 33 | osc_fm_level_vel | u8 | 0 |
-| 35 | osc_self_sync_src | u8 | 0 |
-| 41 | osc_invert | u8 bool | 0 |
-| 43 | osc_out_level_lo | u16le | 511 (255+1) |
-| 45 | osc_out_level_vel | u8 | 0 |
-| 47 | osc_eg_attack | u8 | 0 |
-| 49 | osc_eg_decay | u8 | 160 |
-| 51 | osc_eg_sustain | u8 | 0 |
-| 53 | osc_eg_release | u8 | 160 |
-| 67 | mod_lfo_ratio_row1 | u8 | 127 |
-| 69 | mod_lfo_ratio_row2 | u8 | 127 |
-| 71 | mod_lfo_ratio_row3 | u8 | 127 |
-
-## 10.6 AN-X Mod LFO Destination Matrix ★★★★★
-
-Mod LFO har 3 destination-rader, varje rad innehåller:
-- Destination (enum) — Part Common-fält
-- Depth (Part Common-fält)
-- 3 Oscillator Depth Ratios — en per OSC (i engine-pool, OSC rel +67/+69/+71)
-
-**OBS:** Strukturen DELAS med AWM2 LFO Element Matrix. Båda
-engines använder samma Part Common-adresser. Endast destinations enum-värden
-varierar per engine.
-
-**Part Common-fält:**
-- `Part rel +498` (abs 7199) mod_lfo_phase
-- `Part rel +516` mod_lfo_dest1 (default 2)
-- `Part rel +518` mod_lfo_dest1_depth
-- `Part rel +520` mod_lfo_dest2 (default 4)
-- `Part rel +522` mod_lfo_dest2_depth
-- `Part rel +524` mod_lfo_dest3 (default 4)
-- `Part rel +526` mod_lfo_dest3_depth
-
-**Destination enum-värden för AN-X:**
-- Osc Level = 83
-- InsAParam3 = 3, InsAParam5 = 5, InsAParam7 = 6
-- (fler okartlagda)
-
-Per OSC finns 3 "lane depths" som modulerar olika destinations:
-- OSC rel +67 = mod_lfo_ratio_row1 (för dest1)
-- OSC rel +69 = mod_lfo_ratio_row2 (för dest2)
-- OSC rel +71 = mod_lfo_ratio_row3 (för dest3)
-
-## 10.7 AN-X routing-matriser ★★★★☆
-
-5 stycken 40-byte routing-tabeller i AN-X engine-pool:
-
-| Matrix | Abs-range | Kontext |
-|---|---|---|
-| Matrix A | 12582..12621 | efter Pre-OSC, före OSC1 |
-| Matrix B | 12707..12746 | efter OSC1, före OSC2 |
-| Matrix C | 12832..12871 | efter OSC2, före OSC3 |
-| Matrix D | 12961..13000 | efter OSC3, före Filter1 |
-| Matrix E | 13038..13077 | efter Filter1, före Filter2 |
-
-**Strukturidentifierad men ej UI-mappbar:**
-
-- I baseline (Init Normal) har alla 5 matriser identiskt mönster: `[39, 1, 1, ..., 1]` 
-  (1 byte = 39, sedan 39 byte = 1).
-- I real patches innehåller matriserna verkliga modulation-routing-data — 
-  blandad u16le + u8 (källor och depth-värden).
-- **Verifiering:** Av 380 Part1-single-edit-tester ändrar INGEN någon byte 
-  i matriserna. De är inte direkt UI-redigerbara.
-
-**Tolkning:** Matriserna är INTERNA routing-tabeller som ESP-pluginen sätter 
-implicit baserat på engine-konfiguration. De skrivs när en patch sparas men 
-påverkas inte av enskilda UI-knappar.
-
-**Klassificering: [INTERN][STRUKT]** — strukturellt identifierat, men inte 
-UI-mappbart från single-edit tester. Vid serialization bevaras rådata 1:1 
-(passthrough). De påverkar inte editor-funktionaliteten.
-
-Struktur-hypoteser (från real-patch-analys, ej slutligt verifierat):
-- Matrix A och E ser ut att ha "u16le-aligned" format (header_size=0 eller 2)
-- Matrix B och D ser ut att ha "1-byte offset" format (header_size=1 eller 3)
-- Matrix C är ofta tom (mestadels nollor i real patches)
-
-UI-täckning AN-X: **~70%** (73 av 110 verkliga UI-bytes mappade)
-
-**Räknebakgrund:** AN-X engine-pool är 684 bytes med 352 non-zero bytes.
-Av dessa är 200 sammanhängande routing-tabeller (5 × 40-byte matriserna ovan)
-och ytterligare 42 är lösa routing-flaggor utspridda i poolen. Det ger
-110 "verkliga UI-bytes" att mappa. 73 är mappade 37 kvarstår.
-
----
-
-## 10.9 AWM2 Element Count-arkitektur ★★★★★
-
-**Genombrott:** AWM2-engine är inte begränsad till 8 element per Part — UI:t i ESP Plugin v3.0 exponerar **Element Count** med värdena 8 (default), 16, 32, 64 och 128.
-
-### Två synkroniserade Element Count-bytes
-
-Element Count-värdet lagras på TVÅ platser som alltid har identiska värden:
-
-| Plats | Adress (14969-byte payload) | Adress (38985-byte container) | Notering |
-|---|---|---|---|
-| Part Common rel +196 | abs 6897 | abs 7588 | Part-level UI-styrd byte (`elementCount_rel`) |
-| Engine header byte 0 | abs 12464 | abs 13151 | Engine-pool header (= "E1 base − 5") |
-
-ESP-pluginen skriver båda byten samtidigt när Element Count ändras i UI.
-
-### Dynamic element-array expansion
-
-När Element Count > 8 utökas element-arrayen genom att lägga in extra 313-byte stride-element direkt efter element 8. Resten av engine-poolen (trailer, eventuella sekundära strukturer) flyttas bakåt med exakt `(EC − 8) × 313` bytes:
-
-| Element Count | Filstorlek | Delta vs EC=8 | Element-array slut (i 38985-fil) |
-|---:|---:|---:|---:|
-| 8 (default) | 38985 | 0 | abs 15660 |
-| 16 | 41489 | +2504 (= 8 × 313) | abs 18164 |
-| 32 | 46497 | +7512 (= 24 × 313) | abs 23172 |
-| 64 | 56513 | +17528 (= 56 × 313) | abs 33188 |
-| 128 | 76545 | +37560 (= 120 × 313) | abs 53220 |
-
-Verifierat exakt (0 bytes diff) för alla 5 testfall.
-
-### Konsekvenser för editor-arkitektur
-
-**Alla 313-byte element-fält gäller direkt för element 9..128.** Varje extra element har full fält-mappning enligt vår AWM2_ELEMENT_FIELDS-tabell:
-- XA Control (rel +67), Pan (rel +59), AEG (rel +91..+143), Filter+FEG (rel +201..+265), LFO (rel +283..+307), etc.
-- Default-värden för "tomma" element (rel +0 = 0, dvs `enable=0`)
-
-Beräkning av abs-adress för element N i en EC=128-fil (i 14969-byte payload-adressering):
-```
-abs = 12469 + (N − 1) × 313    # N = 1..128
-```
-
-### Hash/CRC-bytes som skalar med EC
-
-Följande bytes ändras alltid när Element Count ändras (filhash som beror på hela filinnehållet — INTE direkta UI-parametrar):
-- `abs 102, 103, 110, 111, 375, 673, 674, 685, 686` (i 38985-fil)
-
-Dessa bör läggas till en EC-känslig NOISE-lista vid byte-coverage-analys av EC-tester.
-
-### Multi-Parts mode (Sw_ON_MultiplePartsElements)
-
-Vid sidan av Element Count finns en separat toggle som aktiverar fler Parts:
-- En extra Part lägger till exakt **24819 bytes** (konstant, oberoende av Element Count för Part 1)
-- Bonus-testfil med EC=128 + flera Parts + 128 element per Part är 214044 bytes — multi-part-strukturen är inte fullt analyserad än
-
-UI-täckning Part Common Element Count: **★★★★★** (5 EC-värden verifierade)
+## 10.1 Oscillator (OSC1; OSCn = + 125·(n−1)) ★★★★★
+
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 12626 | 0 | 1 | Oscillator Wave | Saw1 … Sine | 0=Saw1, 1=Saw2, 2=Square, 3=Triangle, 4=Sine |
+| 12628 | 2 | 1 | Oscillator Octave | 64' … 1' | 0=64', 1=32', 2=16', 3=8', 4=4', 5=2', 6=1' |
+| 12630 | 4 | 2 | Oscillator Pitch | -1200cent … +1200cent | ESP-tabell |
+| 12632 | 6 | 2 | Oscillator Pitch EG Depth | -4800cent … +4800cent | ESP-tabell |
+| 12634 | 8 | 2 | PEG Depth / Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12636 | 10 | 2 | Oscillator Pitch LFO Depth | -4800cent … +4800cent | ESP-tabell |
+| 12638 | 12 | 1 | Oscillator Self Sync Pitch | 0cent … 4800cent | raw = 0.04·v |
+| 12640 | 14 | 2 | Sync Pitch Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12642 | 16 | 2 | Osc Self Sync EG Depth | -4800cent … +4800cent | raw = 0.04·v +256 |
+| 12644 | 18 | 2 | Osc Self Sync LFO Depth | -4800cent … +4800cent | raw = 0.04·v +256 |
+| 12646 | 20 | 1 | Oscillator Pulse Width | 1.0% … 99.0% | ESP-tabell |
+| 12648 | 22 | 2 | Pulse Width Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12650 | 24 | 1 | Osc Pulse Width EG Depth | -127 … +127 | raw = v +128 |
+| 12652 | 26 | 1 | Osc Pulse Width LFO Depth | -127 … +127 | raw = v +128 |
+| 12654 | 28 | 1 | Oscillator Wave Shaper | 0 … 255 | raw = v |
+| 12656 | 30 | 2 | Wave Shaper Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12658 | 32 | 1 | Osc Wave Shaper EG Depth | -127 … +127 | raw = v +128 |
+| 12660 | 34 | 1 | Osc Wave Shaper LFO Depth | -127 … +127 | raw = v +128 |
+| 12662 | 36 | 1 | Oscillator FM Level | 0 … 255 | raw = v |
+| 12664 | 38 | 2 | Osc FM Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12666 | 40 | 1 | Oscillator Ring Level | 0 … 255 | raw = v |
+| 12668 | 42 | 2 | Ring Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12670 | 44 | 1 | Oscillator Out Select | Filter … Amp | 0=Filter, 1=Amp |
+| 12672 | 46 | 1 | Oscillator Out Invert Enable | OFF … ON | 0=OFF, 1=ON |
+| 12674 | 48 | 2 | Oscillator Out Level | 0 … 511 | raw = v |
+| 12676 | 50 | 2 | Osc Out Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12678 | 52 | 1 | Oscillator EG Attack Time | 0 … 255 | raw = v |
+| 12680 | 54 | 1 | Oscillator EG Decay Time | 0 … 255 | raw = v |
+| 12682 | 56 | 2 | Oscillator EG Sustain Level | 0 … 511 | raw = v |
+| 12684 | 58 | 1 | Oscillator EG Release Time | 0 … 255 | raw = v |
+| 12686 | 60 | 1 | Oscillator LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12688 | 62 | 2 | Oscillator LFO Speed | 0 … 415 | raw = v |
+| 12690 | 64 | 1 | Oscillator LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12692 | 66 | 1 | Oscillator LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12694 | 68 | 1 | Oscillator LFO Delay Time | 0 … 127 | raw = v |
+| 12696 | 70 | 1 | Oscillator LFO Fade In Time | 0 … 214 | raw = v |
+
+## 10.2 Filter (F1; F2 = + 77) ★★★★★
+
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 13005 | 0 | 1 | Filter Type | Thru … BPF6 | enum 0=Thru … 10=BPF6 |
+| 13007 | 2 | 2 | Filter Cutoff | 0 … 1023 | raw = v |
+| 13009 | 4 | 2 | Filter Cutoff Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13011 | 6 | 2 | Filter Cutoff EG Depth | -9600 … +9600 | raw = 0.02·v +256 |
+| 13013 | 8 | 2 | FEG Depth Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13015 | 10 | 2 | Filter Cutoff LFO Depth | -9600 … +9600 | raw = 0.02·v +256 |
+| 13017 | 12 | 1 | Filter Cutoff Key Follow | Off … 2oct | 0=Off, 1=1/3oct, 2=1/2oct, 3=2/3oct, 4=1oct, 5=2oct |
+| 13019 | 14 | 1 | Filter Resonance | 0 … 255 | raw = v |
+| 13021 | 16 | 2 | Resonance Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13023 | 18 | 1 | Filter Saturator Drive | 0.00dB … 60.00dB | raw = 1.3333·v |
+| 13025 | 20 | 2 | Drive Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13027 | 22 | 1 | Filter Out Level | -12.000 … +12.000 | raw = 2.6667·v +64 |
+
+## 10.3 Modifier (Wave Folder, Modifier EG, Modifier LFO) ★★★★★
+
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 13116 | 651 | 1 | Modifier Wave Folder | 0 … 255 | raw = v |
+| 13118 | 653 | 2 | Wave Folder Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13120 | 655 | 1 | Wave Folder EG Depth | -127 … +127 | raw = v +128 |
+| 13122 | 657 | 1 | Wave Folder LFO Depth | -127 … +127 | raw = v +128 |
+| 13124 | 659 | 1 | Wave Folder Texture | 0 … 255 | raw = v |
+| 13126 | 661 | 1 | Modifier Wave Folder Type | Soft … Hard | 0=Soft, 1=Hard |
+| 13128 | 663 | 1 | Modifier EG Attack Time | 0 … 255 | raw = v |
+| 13130 | 665 | 1 | Modifier EG Decay Time | 0 … 255 | raw = v |
+| 13132 | 667 | 2 | Modifier EG Sustain Level | 0 … 511 | raw = v |
+| 13134 | 669 | 1 | Modifier EG Release Time | 0 … 255 | raw = v |
+| 13136 | 671 | 2 | Mod EG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 13138 | 673 | 1 | Modifier LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 13140 | 675 | 2 | Modifier LFO Speed | 0 … 415 | raw = v |
+| 13142 | 677 | 1 | Modifier LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 13144 | 679 | 1 | Modifier LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 13146 | 681 | 1 | Modifier LFO Delay Time | 0 … 127 | raw = v |
+| 13148 | 683 | 1 | Modifier LFO Fade In Time | 0 … 214 | raw = v |
+
+## 10.4 Pre-oscillator-området ★★★★★
+
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 12465 | 0 | 1 | Random Pan Depth | 0 … 127 | raw = v |
+| 12467 | 2 | 1 | Alternate Pan Depth | L64 … R63 | raw = v +64 |
+| 12469 | 4 | 1 | Scaling Pan Depth | -64 … +63 | raw = v +64 |
+| 12471 | 6 | 1 | Key On Delay Time Length | 0 … 127 | raw = v |
+| 12473 | 8 | 1 | Key On Delay Tempo Sync Switch | OFF … ON | 0=OFF, 1=ON |
+| 12475 | 10 | 1 | Key On Delay Note Length | 1/16 … 1/4 x 8 | enum 5=1/16 … 21=1/4 x 8 |
+| 12477 | 12 | 1 | Unison | Off … 4 | 0=Off, 1=2, 2=4 |
+| 12479 | 14 | 1 | Unison Detune | 0 … 15 | raw = v |
+| 12481 | 16 | 1 | Unison Spread | 0 … 15 | raw = v |
+| 12485 | 20 | 1 | OSC Reset | Off … Full | 0=Off, 1=Phase, 2=Tune, 3=Full |
+| 12487 | 22 | 1 | Voltage Drift | 0 … 127 | raw = v |
+| 12489 | 24 | 1 | Ageing | -100 … +100 | raw = v +100 |
+| 12491 | 26 | 1 | Pitch EG Attack Time | 0 … 255 | raw = v |
+| 12493 | 28 | 1 | Pitch EG Decay Time | 0 … 255 | raw = v |
+| 12495 | 30 | 2 | Pitch EG Sustain Level | 0 … 511 | raw = v |
+| 12497 | 32 | 1 | Pitch EG Release Time | 0 … 255 | raw = v |
+| 12499 | 34 | 2 | PEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12501 | 36 | 1 | Pitch LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12503 | 38 | 2 | Pitch LFO Speed | 0 … 415 | raw = v |
+| 12505 | 40 | 1 | Pitch LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12507 | 42 | 1 | Pitch LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12509 | 44 | 1 | Pitch LFO Delay Time | 0 … 127 | raw = v |
+| 12511 | 46 | 1 | Pitch LFO Fade In Time | 0 … 214 | raw = v |
+| 12513 | 48 | 1 | Noise Generator Tone | 0 … 127 | raw = v |
+| 12515 | 50 | 1 | Noise Generator Out Select | Filter … Amp | 0=Filter, 1=Amp |
+| 12517 | 52 | 2 | Noise Out Level | 0 … 511 | raw = v |
+| 12519 | 54 | 2 | Noise Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12521 | 56 | 1 | FEG Attack Time | 0 … 255 | raw = v |
+| 12523 | 58 | 1 | FEG Decay Time | 0 … 255 | raw = v |
+| 12525 | 60 | 2 | FEG Sustain Level | 0 … 511 | raw = v |
+| 12527 | 62 | 1 | FEG Release Time | 0 … 255 | raw = v |
+| 12529 | 64 | 2 | FEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12531 | 66 | 1 | Filter LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12533 | 68 | 2 | Filter LFO Speed | 0 … 415 | raw = v |
+| 12535 | 70 | 1 | Filter LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12537 | 72 | 1 | Filter LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12539 | 74 | 1 | Filter LFO Delay Time | 0 … 127 | raw = v |
+| 12541 | 76 | 1 | Filter LFO Fade In Time | 0 … 214 | raw = v |
+| 12543 | 78 | 2 | Amplitude Level | 0 … 511 | raw = v |
+| 12545 | 80 | 2 | Amp Level Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12547 | 82 | 1 | Amplitude Level LFO Depth | -127 … +127 | raw = v +128 |
+| 12549 | 84 | 1 | Amplitude Level Key Follow | 0 … 127 | raw = v |
+| 12551 | 86 | 1 | Amplitude Saturator Drive | 0.00dB … 60.00dB | raw = 1.3333·v |
+| 12553 | 88 | 1 | Amplitude EG Attack Time | 0 … 255 | raw = v |
+| 12555 | 90 | 1 | Amplitude EG Decay Time | 0 … 255 | raw = v |
+| 12557 | 92 | 2 | Amplitude EG Sustain Level | 0 … 511 | raw = v |
+| 12559 | 94 | 1 | Amplitude EG Release Time | 0 … 255 | raw = v |
+| 12561 | 96 | 2 | AEG Time Vel Sensitivity | -255 … +255 | raw = v +256 |
+| 12563 | 98 | 1 | Amplitude LFO Wave | Saw … Random | 0=Saw, 1=Square, 2=Triangle, 3=Sine, 4=Random |
+| 12565 | 100 | 2 | Amplitude LFO Speed | 0 … 415 | raw = v |
+| 12567 | 102 | 1 | Amplitude LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12569 | 104 | 1 | Amplitude LFO Phase | 0° … 330° | raw = 0.0447·v -0.0397 |
+| 12571 | 106 | 1 | Amplitude LFO Delay Time | 0 … 127 | raw = v |
+| 12573 | 108 | 1 | Amplitude LFO Fade In Time | 0 … 214 | raw = v |
+
+Part Common-AEG-offseten (6849–6855) och Amplitude EG ovan (12553–12561) är separata kontroller.
+
+## 10.5 Enhetsflaggor
+
+Varje oscillator och filter börjar med `u32 39` och 39 on/off-flaggor (default 1): OSC1 12579–12621, OSC2 12704–12746, OSC3 12829–12871, F1 12958–13000, F2 13035–13077. ESP exponerar dem inte; behåll dem oförändrade. De är *Controller Box Switch*-blocken i MODX M Data List.
+
+## 10.6 Part-LFO-destinationer för AN-X ★★★★★
+
+Part-LFO:ns destinationsrader är Part Common-fält (rel +516/+518, +520/+522, +524/+526; §5.2) med samma adresser för alla motorer. AN-X-destinationer omfattar Osc Level = 83 och InsA Param 3/5/7 = 3/5/6. Djupkvoter per oscillator är inte identifierade i ESP; OSC rel +67/+69/+71 är höga byten i Oscillator LFO Phase/Delay/Fade In.
+
+## 10.9 AWM2 Element Count ★★★★★
+
+En AWM2-part rymmer 8, 16, 32, 64 eller 128 element-platser. Antalet lagras i Part Common rel +196 (abs 6897) och som AWM2-blockets magic (u32 på blockstart + 1, låg byte abs 12464 för Part 1). Varje plats är 313 byte; blocket är 4 + 313·n byte och alla efterföljande byte flyttas (n − 8)·313. Element n:s data = blockstart + 9 + (n − 1)·313 (Part 1: 12469 + (n − 1)·313).
 
 ---
 
 # 11. Engine-data: AWM2 ★★★★★
 
-**Engine-storlek:** 2503 bytes (2508 i pool med separator).
-
-## 11.1 Element-arkitektur ★★★★★
-
-**Korrekta värden (verifierade med TEST5R3-T5a/e Element Enable-toggle):**
-
-```python
-AWM2_HEADER_SIZE        = 3        # bytes före första elementet (header signature: 00 00 2b)
-AWM2_ELEMENT_STRIDE     = 313      # bytes per element (E1-E7)
-AWM2_LAST_ELEMENT_SIZE  = 309      # E8 är 4 bytes kortare än övriga
-AWM2_ELEMENT_COUNT      = 8        # 8 elements per AWM2 part
-```
-
-**Layout:** 3 (header) + 7 × 313 + 309 = **2503 bytes total** ✓
-
-**Element-positioner (Part 1 solo, engine @ abs 12466):**
-
-| Element | Engine-relativ | Abs (Enable byte) | Defaults |
-|---|---:|---:|---|
-| E1 | +3 | 12469 | enable=1 (ON) |
-| E2 | +316 | 12782 | enable=0 (OFF) |
-| E3 | +629 | 13095 | enable=0 |
-| E4 | +942 | 13408 | enable=0 |
-| E5 | +1255 | 13721 | enable=0 |
-| E6 | +1568 | 14034 | enable=0 |
-| E7 | +1881 | 14347 | enable=0 |
-| E8 | +2194 | 14660 | enable=0 (E8 = 309b) |
-
-**Default Init Voice:** Endast **Element 1 är ON**, E2-E8 är OFF.
-För FM-X finns ingen ON/OFF per OP — istället finns **Mute** och **Solo** per OP samt **Level** 0..127.
-
-```python
-def get_awm2_element_offset(element_idx: int) -> int:
-    """Returns rel offset within AWM2 engine for element 0..7."""
-    return 3 + element_idx * 313
-
-def get_awm2_element_addr(engine_start_abs: int, element_idx: int) -> int:
-    return engine_start_abs + get_awm2_element_offset(element_idx)
-```
-
-## 11.2 AWM2 Element-fält (313 bytes per element) ★★★★★
-
-**Offsets relativt element-base** (Element 1 base = abs 12469).
-
-**120 verifierade fält per element × 8 elements = 960 verifierade AWM2 element-positioner totalt.**
-
-Stride 313 verifierat för alla 8 element.
-
-| Rel | Fält | Encoding | Default | Notering |
-|---:|---|---|---:|---|
-| 0 | element_header | u8 | varies | (E1=1, E2-8=0 i Init) |
-| 1 | keyondly_sync | u8 bool | 0 | KeyOnDly Sync toggle |
-| 2 | aeg_half_damper | u8 bool | 0 | |
-| 6 | extended_lfo | u8 bool | 1 | ★★★★★ binärverifierat med Test-AWM2-ElementLFO-ExtendedLFO_ON/OFF.Y2L. Default ON för Init Normal AWM2. Bestämmer vilken Speed-byte UI visar — rel +289 när AV, rel +307 när PÅ |
-| 49 | elem_group | u8 direct | 0 | Element Group 1..8 (0=Group 1) |
-| 51 | waveform_lo | u8 | varies | Waveform index (lo) |
-| 59 | pan | u8 c64 | 64 | |
-| 61 | aeg_random_pan | u8 | 0 | max 127 |
-| 63 | aeg_alternate_pan | u8 c64 | 64 | |
-| 65 | aeg_scaling_pan | u8 c64 | 64 | |
-| 69 | note_limit_low | u8 MIDI | 0 | |
-| 71 | note_limit_high | u8 MIDI | 127 | |
-| 73 | vel_limit_low | u8 | 1 | |
-| 75 | vel_limit_high | u8 | 127 | |
-| 77 | vel_xfade | u8 | 0 | |
-| 79 | delay_length | u8 | 0 | |
-| 81 | elem_connect | u8 enum | 1 | 0=Thru, 1=InsA, 2=InsB |
-| 85 | keyondly_sync_delay | u8 | 11 | |
-| 91 | level | u8 direct | 127 | |
-| 93 | amp_level_vel | u8 c64 | 64 | |
-| 95 | aeg_offset | u8 c64 | 0 | max 127 |
-| 97 | amp_level_curve | u8 | 3 | |
-| 99 | aeg_attack | u8 | 0 | |
-| 101 | aeg_decay1 | u8 c64 | 64 | |
-| 103 | aeg_decay2 | u8 c64 | 64 | |
-| 105 | aeg_half_damper_time | u8 | 127 | |
-| 107 | aeg_release | u8 | 50 | |
-| 109 | aeg_initial_level | u8 | 0 | |
-| 111 | aeg_attack_level | u8 | 127 | |
-| 113 | aeg_decay1_level | u8 | 127 | |
-| 115 | aeg_decay2_level | u8 | 127 | |
-| 117 | amp_segment_decay | u8 | 4 | |
-| 119 | amp_time_vel | u8 c64 | 64 | |
-| 121-143 | AMP Level Scaling block | (se nedan) | | 5 BreakPoints + 4 Offsets |
-| 141 | level_key | u8 c64 | 64 | |
-| 149 | coarse_tune | u8 c64 | 64 | ±20 semitones via UI |
-| 151 | fine_tune | u8 c64 | 64 | |
-| 153 | pitch_vel | u8 c64 | 64 | |
-| 155 | pitch_random | u8 | 0 | |
-| 157 | pitch_key | u8 | 96 | |
-| 161 | fine_key | u8 c64 | 64 | |
-| 163-195 | PEG-block | (se nedan) | | Komplett från TEST-PEG-* tester |
-| 201 | filter_type | u8 enum | 4 | LPF24A=1, LPF18=2, default=4, DualBEF=17 |
-| 203-204 | filter_cutoff | u16le | 128 (max 1023) | |
-| 205 | filter_cutoff_vel | u8 c64 | 64 | |
-| 207 | filter_resonance | u8 | 0 | |
-| 209 | filter_resonance_vel | u8 c64 | 64 | |
-| 211-212 | hpf_cutoff | u16le | 0 | |
-| 213 | filter_distance | u8 c128 | 128 | DualBEF Distance |
-| 215 | filter_gain | u8 | 230 | |
-| 219-241 | FEG-block | (se nedan) | | Filter Envelope, komplett |
-| 247-265 | Filter Level Scaling | (se nedan) | | Parallell till AMP Level Scaling |
-| 267 | element_edit_counter | u8 | 74 | [INTERN] increments on edit |
-| 269 | hpf_cutoff_key | u8 c64 | 64 | |
-| 271-281 | EQ-block | (se nedan) | | |
-| 283 | lfo_wave | u8 enum | 1 | Saw=0, Tri=1, Square=2 |
-| 285 | lfo_keyonreset | u8 bool | 1 | |
-| 287 | lfo_delay | u8 | 0 | |
-| 291 | lfo_amp_mod_depth | u8 | 0 | |
-| 293 | lfo_pitch_mod_depth | u8 | 0 | |
-| 295 | lfo_filter_mod_depth | u8 | 0 | |
-| 297 | lfo_fade_in | u8 | 0 | |
-| 299 | element_lfo_phase_offset | u8 enum | 0 | LFO Matrix Phase Offset (0..5) |
-| 301 | element_lfo_dest1_depth | u8 | 127 | LFO Matrix Row 1 |
-| 303 | element_lfo_dest2_depth | u8 | 127 | LFO Matrix Row 2 |
-| 305 | element_lfo_dest3_depth | u8 | 127 | LFO Matrix Row 3 |
-| 307 | lfo_speed | u8 | 60 | |
-
-### AMP Level Scaling block (rel 121-143) ★★★★★
-
-5 BreakPoints (CenterKey + BP1-BP4) och 4 Offsets emellan. Defaults vid C0/C1/C2/C3/C4 jämnt fördelat.
-
-| Rel | Fält | Default |
-|---:|---|---:|
-| 121 | amp_time_key | 64 |
-| 123 | amp_scaling_center_key | 24 (C0) |
-| 125 | amp_scaling_bp1 | 36 (C1) |
-| 127 | amp_scaling_bp2 | 48 (C2) |
-| 129 | amp_scaling_bp3 | 60 (C3) |
-| 131 | amp_scaling_bp4 | 72 (C4) |
-| 133 | amp_scaling_offset1 | 128 (=0 dB) |
-| 135 | amp_scaling_offset2 | 128 |
-| 137 | amp_scaling_offset3 | 128 |
-| 139 | amp_scaling_offset4 | 128 |
-| 143 | amp_release_adj | 64 |
-
-### PEG-block (rel 163-195) ★★★★★
-
-Komplett mappad från TEST-PEG-* tester.
-
-| Rel | Fält | Encoding | Default |
-|---:|---|---|---:|
-| 163 | peg_hold_time | u8 | 0 |
-| 169 | peg_signature | u8 | 64 | [INTERN] PEG-edit marker, ändras 64→76 i alla PEG-edits |
-| 173 | peg_level_hold | u8 c128 | 128 |
-| 175 | peg_level_attack | u8 c128 | 128 |
-| 177 | peg_level_decay1 | u8 c128 | 128 |
-| 179 | peg_level_decay2 | u8 c128 | 128 |
-| 181 | peg_level_release | u8 c128 | 128 |
-| 187 | peg_time_vel | u8 c64 | 64 |
-| 189 | peg_depth_vel | u8 c64 | 64 |
-| 193 | peg_time_key | u8 c64 | 64 |
-| 195 | peg_center_key | u8 MIDI | 60 (=C3) |
-
-### FEG-block (rel 219-241) ★★★★★
-
-Filter Envelope, mappat.
-
-| Rel | Fält | Encoding | Default |
-|---:|---|---|---:|
-| 219 | filter_time_attack | u8 | 0 |
-| 221 | filter_time_decay1 | u8 c64 | 64 |
-| 223 | filter_time_decay2 | u8 c64 | 64 |
-| 225 | filter_time_release | u8 | 80 |
-| 227 | filter_level_hold | u8 c128 | 128 |
-| 229 | filter_level_attack | u8 | 255 |
-| 231 | filter_level_decay1 | u8 | 255 |
-| 233 | filter_level_decay2 | u8 | 255 |
-| 235 | filter_level_release | u8 c128 | 128 |
-| 237 | filter_feg_depth | u8 c104 | 104 |
-| 239 | filter_segment | u8 | 4 |
-| 241 | filter_time_vel | u8 c64 | 64 |
-
-### Filter Level Scaling (rel 247-265) ★★★★★
-
-Parallell till AMP Level Scaling.
-
-| Rel | Fält | Default |
-|---:|---|---:|
-| 247 | filter_time_key | 64 |
-| 249 | filter_scaling_center_key | 24 (C0) |
-| 251-257 | filter_scaling_bp1..bp4 | 36/48/60/72 |
-| 259-265 | filter_scaling_cutoff_offset1..offset4 | 128 (c128) |
-
-### EQ-block (rel 271-281) ★★★★★
-
-EQ Type styr vilka övriga fält som är aktiva.
-
-| Rel | Fält | Encoding | Default | Notering |
-|---:|---|---|---:|---|
-| 271 | eq_type | u8 enum | 0 | 0=2-band, 1=P.EQ, 2=Boost6 |
-| 273 | eq_q_or_resonance | u8 | 0 | I P.EQ-mode = Q |
-| 275 | eq_low_freq | u8 | 54 | I 2-band-mode = LowFreq, i P.EQ = EQ Frequency |
-| 277 | eq_low_gain | u8 c64 | 64 | I 2-band-mode = LowGain, i P.EQ = EQ Gain |
-| 279 | eq_high_freq | u8 | 231 | (2-band only) |
-| 281 | eq_high_gain | u8 c64 | 64 | (2-band only) |
-
-**EQ Type-värden:**
-- 0 = 2-band (default)
-- 1 = P.EQ (Parametric)
-- 2 = Boost 6
-- 3 = Boost 12
-- 4 = Boost 18
-- 5 = Thru
-
-Med Boost-typer skrivs förinställda värden till rel 275/277/279/281; användaren kan inte justera EQ-parametrar.
-
-### LFO Element Matrix ★★★★★
-
-AWM2 LFO Element Matrix delar Part Common-adresser med AN-X Mod LFO Matrix. Per-element fält:
-
-| Rel | Fält | Notering |
-|---:|---|---|
-| 299 | element_lfo_phase_offset | 0=0°, 1=90°, 2=120°, 3=180°, 4=240°, 5=270° |
-| 301 | element_lfo_dest1_depth | Element Depth Ratio Row 1 (default Level) |
-| 303 | element_lfo_dest2_depth | Element Depth Ratio Row 2 (default Cutoff) |
-| 305 | element_lfo_dest3_depth | Element Depth Ratio Row 3 (default Pitch) |
-
-Part Common-fält (delas med AN-X):
-- `Part rel +498` (abs 7199) lfo_phase
-- `Part rel +516/520/524` dest1/dest2/dest3 (AWM2: Level=64, Cutoff=66, Pitch=65)
-- `Part rel +518/522/526` dest1/dest2/dest3 depth
-
-## 11.3 AWM2 element-byte-detaljer
-
-AWM2 element-strukturen är **kartlagd & verifierad**.
-
-### UI-bekräftade fält ★★★★★
-
-Konversionsformel: `AWM2_ELEM_LAYOUT_offset + 51 = AWM2_ELEMENT_FIELDS_rel`. UI-bekräftad via skärmdumpar från ESP Plugin v3.0.
-
-| Rel | Default | Fält | UI-källa | Strukturkälla |
-|---:|---:|---|---|---|
-| 159 | 60 (C3) | `pegKFCenterNote` | AWM2 bild 2: [ELEMENT] Pitch EG > Center Key = C 3 | AWM2_ELEM_LAYOUT off=108 |
-| 289 | 38 | `lfoSpeed` (normal, ej Extended) | AWM2 bild 6: [ELEMENT] LFO > Speed (knapp visad när Extended LFO toggle är AV) | AWM2_ELEM_LAYOUT off=238 |
-
-### FEG-block-strukturen på rel +243 ★★★★★
-
-Binärverifierad via PEG/FEG-symmetri (alla 6 PEG-fält är binärverifierade ★★★★★) och dedikerad single-edit-testfil Test-AWM2-Filter_FEG_DepthVel_50.Y2L.
-
-**PEG/FEG-symmetri:** FEG-blocket är PEG-blocket förskjutet +54 bytes:
-
-| UI-namn | PEG rel | FEG rel | Förskjutning |
-|---|---:|---:|---:|
-| Segment | +185 | +239 | +54 |
-| Time/Vel | +187 | +241 | +54 |
-| **Depth/Vel** | **+189** | **+243** | **+54** |
-| Curve | +191 | +245 | +54 |
-| Time/Key | +193 | +247 | +54 |
-| Center Key | +195 | +249 | +54 |
-
-**UI-verifiering:** AWM2 bild 3 ([ELEMENT] Filter) visar FEG-block med exakt **5 separata kontroller**: Time/Vel, Segment, FEG Depth, **Depth/Vel**, Curve. Plus Time/Key och Center Key i Level Scaling-zon. Totalt 7 kontroller som matchar +237, +239, +241, **+243**, +245, +247, +249.
-
-**Binärbaseline-verifiering** (från Test-AWM2-ElementLFO-ExtendedLFO_OFF.Y2L):
-
-| Rel | Default | Fält | UI-namn | Status |
-|---:|---:|---|---|:---:|
-| +237 | 104 | `feg_depth` | FEG Depth | ★★★★★ |
-| +239 | 4 (All) | `feg_segment` | Segment | ★★★★★ |
-| +241 | 64 | `feg_time_vel` | Time/Vel | ★★★★★ |
-| +243 | 64 | **`feg_depth_vel`** | **Depth/Vel** | **★★★★★** |
-
-**Binärverifiering av rel +243:** Test-AWM2-Filter_FEG_DepthVel_50.Y2L sätter UI-värdet Depth/Vel till +50. Diff mot baseline visar exakt EN byte ändrad: rel +243 från 64 till 114 (= 64 + 50 i c64-encoding). Inga andra bytes påverkas. UI-bekräftat och baseline-bekräftat enligt PEG-parallell på rel +189.
-
-| +245 | 2 | `filter_curve` (alias `feg_curve`) | Curve | ★★★★★ |
-| +247 | 64 | `filter_time_key` (alias `feg_time_key`) | Time/Key | ★★★★★ |
-| +249 | 24 (C0) | `filter_scaling_center_key` (alias `feg_center_key`) | Center Key | ★★★★★ |
-
-**Kanoniska fältnamn (`AWM2_ELEM_LAYOUT`):**
-
-| Off | Namn |
-|---:|---|
-| 192 | `feg_depth_vel` |
-| 194 | `feg_curve` |
-| 196 | `feg_time_key` |
-
-### AWM2 element [INTERN]-bytes (icke-UI, firmware-konstanter)
-
-| Rel | Default | Status |
-|---:|---:|---|
-| 46 | 40 | [INTERN] firmware-konstant. Skannat 408 AWM2-filer — **100% konstant**. |
-| 90 | 54 | [INTERN] firmware-konstant. Skannat 408 AWM2-filer — **100% konstant**. |
-| 148 | 48 | [INTERN] firmware-konstant. Skannat 408 AWM2-filer — **100% konstant**. |
-| 200 | 108 | [INTERN] firmware-konstant. Skannat 408 AWM2-filer — **100% konstant**. |
-| 309 | 0 | Padding (passivt verifierat) |
-| 310 | 0 | Padding (passivt verifierat) |
-| 311 | 0 | Padding (passivt verifierat) |
-| 312 | 43 (0x2B '+') | Inter-element separator (passivt verifierat i 4 testfiler × 7 element). Element 8 visar avvikande värde p.g.a. DSYS-chunken börjar direkt efter Element 8 utan padding-zon. |
-
-**Per-element sammanställning:**
-- 128 UI-mappade fält ★★★★★
-- 8 [INTERN]-bytes
-- ~177 multi-byte split-bytes (u16le hi-bytes etc, redan räknade i UI-fält)
-- = 313 bytes per element ✓
-
-Övriga binärverifierade fält:
-- rel +67 → `xa_control` (enum 0..7)
-- rel +191 → `peg_curve` (enum 1..4, default 2)
-- rel +245 → `filter_curve` (enum 0..4, default 2)
-
-UI-täckning per AWM2-element: **alla bytes redovisade** (alla bytes redovisade — antingen UI-mappade eller [INTERN])
-
-### Binärverifierat ★★★★★: Extended LFO och Speed-bytes
-
-Med `Test-AWM2-ElementLFO-ExtendedLFO_ON.Y2L` vs `_OFF.Y2L` (diff = 1 byte vid audit abs 12475 = Element 1 rel +6) verifierat:
-
-| Rel | Fält | Encoding | Default | Status |
-|---:|---|---|---:|---|
-| +6 | `extended_lfo` | u8 bool | **1 (ON)** för Init Normal AWM2 | ★★★★★ |
-| +289 | `lfoSpeed` | u8 0..63 | 38 | ★★★★★ — aktiv UI-byte när `extended_lfo`=0 |
-| +307 | `lfo_extended_speed` | u16le 0..415 | 60 | ★★★★★ — aktiv UI-byte när `extended_lfo`=1 |
-
-**Viktig arkitektur-observation:** Speed-värdet lagras i TVÅ separata bytes:
-- `lfoSpeed` (rel +289, u8 0..63) — UI visar 0..63-skala
-- `lfo_extended_speed` (rel +307/+308, u16le 0..415) — UI visar 0..415-skala
-
-Båda lagras alltid simultant i filen. `extended_lfo`-toggle (rel +6) bestämmer endast vilken byte UI:t visar och redigerar. Detta mönster återfinns även i FM-X (`fmxPart2ndLfoSpeedNormal` @ 12511, `fmxPart2ndLfoSpeedExtended` @ 12531).
-
-### Konvention: AWM2-adresseringsbaser (3 olika konventioner)
-
-Det finns **tre olika "base"-adresser** för Element 1 i projektet, som ger olika offset-numreringar:
-
-| Konvention | Element 1 base | Källa | Användning |
-|---|---:|---|---|
-| audit abs | 12469 | parameterbetygsfilen, byte-coverage-detail.txt, audit-filerna, denna referens | Dokumentation, single-edit-tester |
-| `AWM2_ELEM_LAYOUT` ELEM_BASE | 12520 | serializer rad 3115/3250 | Aktiv produktionskod (läs/skriv) |
-| `AWM2_ELEM1_BASE` | 12532 | serializer rad 222 | Filoffset-beräkning vid binärverifiering |
-
-**Konversioner mellan dem:**
+Block 4 + 313·n byte, magic = element-platser n. Uppmätt i ESP med bytesvep (`ESP_ENGINE_REFERENCE_sv.md` §8).
 
 ```
-AWM2_ELEM_LAYOUT_offset + 51 = AWM2_ELEMENT_FIELDS_rel  (audit-rel)
-audit_abs                    = AWM2_ELEM_LAYOUT_offset + 12520
-audit_abs                    = AWM2_ELEM1_BASE_offset - 63
+u32 n (element slots)
+n × element (313 B):
+   u32 43  | 43 B   rel 0–42:    switches (rel 0, 1, 2, 6) + 39 flags (rel 3–5, 7–42)
+   u32 40  | 40 B   rel 47–86:   group, waveform, pan, XA, limits, connect, key on delay
+   u32 54  | 54 B   rel 91–144:  amplitude, AEG, level scaling
+   u32 48  | 48 B   rel 149–196: pitch, PEG
+   u32 108 | 108 B  rel 201–308: filter, FEG, filter scaling, element EQ, element LFO
 ```
 
-**Filoffset-konversion vid binär-diff-analys av Y2L-filer:**
+Delblockslängderna ligger på rel 43–46, 87–90, 145–148 och 197–200; rel 309–312 är nästa elements `u32 43`. Fälten i delblock 2–5 är u16 LE; skriv hög byte som 0 utom för waveform (0–29), cutoff och HPF (0–3).
 
-```
-filoffset  = audit_abs + 687
-audit_abs  = filoffset - 687
-```
+## 11.1 Elementfält ★★★★★
 
-Konstanten 687 är summan av fil-header + alla pre-DPFM-chunks + DPFM sub-blob-header + Performance Name-prefix. Verifierad genom att `waveform_lo = 6` (Init Normal AWM2 Element 1 = CFX v06 St) ligger på filoffset `687 + 12469 + 51 = 13207`.
-
-**FALLGROP:** Vid räkning av byte-offsets i binärdumps är det lätt att blanda ihop dessa konventioner. `extended_lfo` är **rel +6** (audit-konvention) = **ELEM_LAYOUT off −45**; använd inte 51-byte-konversionen mellan `AWM2_ELEM_LAYOUT` och `AWM2_ELEMENT_FIELDS` på detta fält.
-
-Fält som finns i `AWM2_ELEM_LAYOUT` men saknas i `AWM2_ELEMENT_FIELDS`: `pegKFCenterNote`, `feg_time_vel`, `lfoSpeed` — alla tre dokumenterade ovan.
+| rel | Byte | Fält | Kodning / intervall | Status | Anmärkning |
+|---|---|---|---|---|---|
+| 0 | 1 | Element Switch | 0/1 | ESP hörbar |  |
+| 1 | 1 | Key On Delay Tempo Sync | 0/1 | ESP hörbar |  |
+| 2 | 1 | Half Damper Switch | 0/1 | ESP offset |  |
+| 6 | 1 | Extended LFO Switch | 0/1 | ESP offset | väljer LFO-speed rel 289 (normal) eller rel 307 (extended) |
+| 49 | 2 | Element Group | 0–7 | ESP intervall |  |
+| 51 | 2 | Waveform Number | u16, high byte 0–29 | ESP hörbar | hög byte används |
+| 59 | 2 | Pan | raw = v + 64 | ESP hörbar |  |
+| 61 | 2 | Random Pan | 0–127 | ESP offset |  |
+| 63 | 2 | Alternate Pan | raw = v + 64 | ESP hörbar |  |
+| 65 | 2 | Scaling Pan | raw = v + 64 | ESP hörbar |  |
+| 67 | 2 | XA Control | 0–7 | ESP hörbar |  |
+| 69 | 2 | Note Limit Low | note 0–127 | ESP hörbar |  |
+| 71 | 2 | Note Limit High | note 0–127 | ESP hörbar |  |
+| 73 | 2 | Velocity Limit Low | 1–127 | ESP hörbar |  |
+| 75 | 2 | Velocity Limit High | 1–127 | ESP hörbar |  |
+| 77 | 2 | Velocity Cross Fade | 0–127 | ESP offset |  |
+| 79 | 2 | Key On Delay Time Length | 0–127 | ESP hörbar |  |
+| 81 | 2 | Element Connect | 0 Thru, 1 InsA, 2 InsB | ESP intervall |  |
+| 85 | 2 | Key On Delay Note Length | 5–21 | ESP intervall |  |
+| 91 | 2 | Element Level | 0–127 | ESP hörbar |  |
+| 93 | 2 | Level Velocity Sensitivity | raw = v + 64 | ESP hörbar | kraftig verkan: < 64 dämpar höga velocities, > 64 låga |
+| 95 | 2 | AEG Offset |  | ESP offset |  |
+| 97 | 2 | Level Velocity Curve | 0–4 | ESP intervall |  |
+| 99 | 2 | AEG Attack Time | 0–127 | ESP hörbar |  |
+| 101 | 2 | AEG Decay 1 Time | 0–127 | ESP hörbar |  |
+| 103 | 2 | AEG Decay 2 Time | 0–127 | ESP hörbar |  |
+| 105 | 2 | AEG Half Damper Time | 0–127 | ESP offset |  |
+| 107 | 2 | AEG Release Time | 0–127 | ESP hörbar |  |
+| 109 | 2 | AEG Initial Level | 0–127 | ESP hörbar |  |
+| 111 | 2 | AEG Attack Level | 0–127 | ESP hörbar |  |
+| 113 | 2 | AEG Decay 1 Level | 0–127 | ESP hörbar |  |
+| 115 | 2 | AEG Decay 2 Level | 0–127 | ESP hörbar |  |
+| 117 | 2 | AEG Time Velocity Segment | 0–4 | ESP intervall |  |
+| 119 | 2 | AEG Time Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 121 | 2 | AEG Time Key Follow | raw = v + 64 | ESP hörbar |  |
+| 123 | 2 | Amp Scaling Center Key | note | ESP offset |  |
+| 125 | 2 | Amp Scaling Break Point 1 | note | ESP offset |  |
+| 127 | 2 | Amp Scaling Break Point 2 | note | ESP hörbar |  |
+| 129 | 2 | Amp Scaling Break Point 3 | note | ESP offset |  |
+| 131 | 2 | Amp Scaling Break Point 4 | note | ESP offset |  |
+| 133 | 2 | Amp Scaling Offset 1 | raw = v + 128 | ESP offset |  |
+| 135 | 2 | Amp Scaling Offset 2 | raw = v + 128 | ESP offset |  |
+| 137 | 2 | Amp Scaling Offset 3 | raw = v + 128 | ESP hörbar |  |
+| 139 | 2 | Amp Scaling Offset 4 | raw = v + 128 | ESP hörbar |  |
+| 141 | 2 | Level Key Follow | raw = v + 64 | ESP hörbar |  |
+| 143 | 2 | AEG Release Adjustment | raw = v + 64 | ESP offset |  |
+| 149 | 2 | Coarse Tune | raw = v + 64, 16–112 (±48) | ESP hörbar |  |
+| 151 | 2 | Fine Tune | raw = v + 64 | ESP hörbar |  |
+| 153 | 2 | Pitch Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 155 | 2 | Random Pitch Depth | 0–127 | ESP hörbar |  |
+| 157 | 2 | Pitch Key Follow | raw 64 = 0 % | ESP hörbar |  |
+| 159 | 2 | Pitch Key Follow Center Key | note | ESP offset |  |
+| 161 | 2 | Fine Scaling Sensitivity | raw = v + 64 | ESP offset |  |
+| 163 | 2 | PEG Hold Time | 0–127 | ESP hörbar |  |
+| 165 | 2 | PEG Attack Time | 0–127 | ESP hörbar |  |
+| 167 | 2 | PEG Decay 1 Time | 0–127 | ESP hörbar |  |
+| 169 | 2 | PEG Decay 2 Time | 0–127 | ESP hörbar |  |
+| 171 | 2 | PEG Release Time | 0–127 | ESP offset |  |
+| 173 | 2 | PEG Hold Level | raw = v + 128 | ESP offset |  |
+| 175 | 2 | PEG Attack Level | raw = v + 128 | ESP hörbar |  |
+| 177 | 2 | PEG Decay 1 Level | raw = v + 128 | ESP hörbar |  |
+| 179 | 2 | PEG Decay 2 Level | raw = v + 128 | ESP hörbar |  |
+| 181 | 2 | PEG Release Level | raw = v + 128 | ESP offset |  |
+| 183 | 2 | PEG Depth | raw = v + 64 | ESP hörbar |  |
+| 185 | 2 | PEG Time Velocity Segment | 0–4 | ESP intervall |  |
+| 187 | 2 | PEG Time Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 189 | 2 | PEG Depth Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 191 | 2 | PEG Depth Velocity Curve | 0–4 | ESP hörbar |  |
+| 193 | 2 | PEG Time Key Follow | raw = v + 64 | ESP hörbar |  |
+| 195 | 2 | (unnamed field) | ESP saves ≥ 124 | ESP offset | visas inte i ESP |
+| 201 | 2 | Filter Type | enum as FM-X Filter Type (0 LPF24D … 21 Thru) | ESP hörbar | lista enligt Yamahas MODX M Data List; ett skrivet värde 20 sparades som 15 |
+| 203 | 2 | Filter Cutoff | u16 0–1023 (high byte 0–3) | ESP hörbar | hög byte används |
+| 205 | 2 | Filter Cutoff Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 207 | 2 | Filter Resonance | 0–127 | ESP hörbar |  |
+| 209 | 2 | Filter Resonance Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 211 | 2 | HPF Cutoff | u16 0–1023 (high byte 0–3) | ESP hörbar | hög byte används |
+| 213 | 2 | Filter Distance | raw = v + 128 | ESP offset |  |
+| 215 | 2 | Filter Gain | u16, 0.375 dB/step, 230 ≈ 0 dB | ESP hörbar | 96 → −51 dB, 192 → −15 dB, 255 → +9 dB; 1–64 tyst |
+| 217 | 2 | FEG Hold Time | 0–127 | ESP hörbar |  |
+| 219 | 2 | FEG Attack Time | 0–127 | ESP hörbar |  |
+| 221 | 2 | FEG Decay 1 Time | 0–127 | ESP offset |  |
+| 223 | 2 | FEG Decay 2 Time | 0–127 | ESP hörbar |  |
+| 225 | 2 | FEG Release Time | 0–127 | ESP offset |  |
+| 227 | 2 | FEG Hold Level | raw = v + 128 | ESP offset |  |
+| 229 | 2 | FEG Attack Level | raw = v + 128 | ESP hörbar |  |
+| 231 | 2 | FEG Decay 1 Level | raw = v + 128 | ESP hörbar |  |
+| 233 | 2 | FEG Decay 2 Level | raw = v + 128 | ESP hörbar |  |
+| 235 | 2 | FEG Release Level | raw = v + 128 | ESP offset |  |
+| 237 | 2 | FEG Depth | raw = v + 64 | ESP hörbar |  |
+| 239 | 2 | FEG Time Velocity Segment | 0–4 | ESP intervall |  |
+| 241 | 2 | FEG Time Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 243 | 2 | FEG Depth Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 245 | 2 | FEG Depth Velocity Curve | 0–4 | ESP intervall |  |
+| 247 | 2 | FEG Time Key Follow | raw = v + 64 | ESP hörbar |  |
+| 249 | 2 | Filter Scaling Center Key | note | ESP offset |  |
+| 251 | 2 | Filter Scaling Break Point 1 | note | ESP offset |  |
+| 253 | 2 | Filter Scaling Break Point 2 | note | ESP hörbar |  |
+| 255 | 2 | Filter Scaling Break Point 3 | note | ESP offset |  |
+| 257 | 2 | Filter Scaling Break Point 4 | note | ESP offset |  |
+| 259 | 2 | Filter Scaling Cutoff Offset 1 | raw = v + 128 | ESP offset |  |
+| 261 | 2 | Filter Scaling Cutoff Offset 2 | raw = v + 128 | ESP offset |  |
+| 263 | 2 | Filter Scaling Cutoff Offset 3 | raw = v + 128 | ESP hörbar |  |
+| 265 | 2 | Filter Scaling Cutoff Offset 4 | raw = v + 128 | ESP hörbar |  |
+| 267 | 2 | Filter Cutoff Key Follow |  | ESP hörbar |  |
+| 269 | 2 | HPF Cutoff Key Follow | raw = v + 64 | ESP hörbar |  |
+| 271 | 2 | Element EQ Type | 0–5 | ESP hörbar |  |
+| 273 | 2 | Element EQ Q | 0–31 | ESP intervall |  |
+| 275 | 2 | Element EQ Low Frequency |  | ESP hörbar |  |
+| 277 | 2 | Element EQ Low Gain | 32–96 (±12 dB, 2.667 raw/dB) | ESP hörbar |  |
+| 279 | 2 | Element EQ High Frequency | 131–241 | ESP hörbar |  |
+| 281 | 2 | Element EQ High Gain | 32–96 (±12 dB, 2.667 raw/dB) | ESP hörbar |  |
+| 283 | 2 | Element LFO Wave | 0 Saw, 1 Triangle, 2 Square | ESP hörbar |  |
+| 285 | 2 | Element LFO Key On Reset | 0/1 | ESP offset |  |
+| 287 | 2 | Element LFO Delay | 0–127 | ESP hörbar |  |
+| 289 | 2 | Element LFO Speed (normal) | 0–63 | ESP offset |  |
+| 291 | 2 | Element LFO Amp Mod Depth | 0–127 | ESP hörbar |  |
+| 293 | 2 | Element LFO Pitch Mod Depth | 0–127 | ESP hörbar |  |
+| 295 | 2 | Element LFO Filter Mod Depth | 0–127 | ESP hörbar |  |
+| 297 | 2 | Element LFO Fade In Time | 0–127 | ESP hörbar |  |
+| 299 | 2 | Element LFO Phase Offset | 0–5 | ESP intervall |  |
+| 301 | 2 | Element LFO Destination 1 Depth Ratio | 0–127 | ESP offset |  |
+| 303 | 2 | Element LFO Destination 2 Depth Ratio | 0–127 | ESP offset |  |
+| 305 | 2 | Element LFO Destination 3 Depth Ratio | 0–127 | ESP offset |  |
+| 307 | 2 | Element LFO Speed (extended) | 0–127 | ESP hörbar | 0 = stilla, 127 = mycket snabb |
 
 ---
 
 # 12. Engine-data: FM-X ★★★★★
 
-**Engine-storlek:** 1143 bytes (1148 i pool med separator).
-
-## 12.1 OP-arkitektur
+Block 1148 byte, magic 82. ESP-rel 0 = 12465 (Part 1). Uppmätt i ESP (`ESP_ENGINE_REFERENCE_sv.md` §7).
 
 ```
-FMX_OP1_BASE  = 12676   # Part 1, solo
-FMX_OP_STRIDE = 123     # bytes per OP
-FMX_OP_COUNT  = 8
+u32 82  | 82 B pre-operator                                        rel 0–81
+u32 70  | 70 B filter + FEG                                         data rel 86–155
+u32 8   | 8 × operator: u32 39 | 39 flags | u32 76 | 76 B data    O1 data rel 207 (abs 12672), stride 123
 ```
 
-8 OPs, layout är identisk per OP. För OP N (N=1..8): `FMX_OPN_BASE = 12676 + (N-1) × 123`.
+## 12.1 Pre-operator-området, filter och FEG ★★★★★
 
-## 12.2 FM-X OP Layout (per OP, relativt OP_BASE) ★★★★★
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 12465 | 0 | 1 | Random Pan Depth | 0 … 127 | raw = v |
+| 12467 | 2 | 1 | Alternate Pan Depth | L64 … R63 | raw = v +64 |
+| 12469 | 4 | 1 | Scaling Pan Depth | -64 … +63 | raw = v +64 |
+| 12471 | 6 | 1 | Key On Delay Time Length | 0 … 127 | raw = v |
+| 12473 | 8 | 1 | Key On Delay Tempo Sync Switch | OFF … ON | 0=OFF, 1=ON |
+| 12475 | 10 | 1 | Key On Delay Note Length | 1/16 … 1/4 x 8 | enum 5=1/16 … 21=1/4 x 8 |
+| 12477 | 12 | 1 | Pitch Velocity Sensitivity | -64 … +63 | raw = v +64 |
+| 12479 | 14 | 1 | Random Pitch Depth | 0 … 127 | raw = v |
+| 12481 | 16 | 1 | Pitch Key Follow Sensitivity | -200% … +200% | ESP-tabell |
+| 12483 | 18 | 1 | Pitch Key Follow Sensitivity Center Note | C -2 … G  8 | enum 0=C -2 … 127=G  8 |
+| 12485 | 20 | 1 | PEG Initial Level | -50 … +50 | raw = v +50 |
+| 12487 | 22 | 1 | PEG Attack Level | -50 … +50 | raw = v +50 |
+| 12489 | 24 | 1 | PEG Decay 1 Level | -50 … +50 | raw = v +50 |
+| 12491 | 26 | 1 | PEG Decay 2 Level | -50 … +50 | raw = v +50 |
+| 12493 | 28 | 1 | PEG Release Level | -50 … +50 | raw = v +50 |
+| 12495 | 30 | 1 | PEG Attack Time | 0 … 99 | raw = v |
+| 12497 | 32 | 1 | PEG Decay 1 Time | 0 … 99 | raw = v |
+| 12499 | 34 | 1 | PEG Decay 2 Time | 0 … 99 | raw = v |
+| 12501 | 36 | 1 | PEG Release Time | 0 … 99 | raw = v |
+| 12503 | 38 | 1 | PEG Depth Vel Sensitivity | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12505 | 40 | 1 | PEG Depth | 8 oct … 0.5 oct | 0=8 oct, 1=2 oct, 2=1 oct, 3=0.5 oct |
+| 12507 | 42 | 1 | PEG Time Key Follow | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12509 | 44 | 1 | 2nd LFO Wave | Triangle … S/H | 0=Triangle, 1=Saw Down, 2=Saw Up, 3=Square, 4=Sine, 5=S/H |
+| 12511 | 46 | 1 | 2nd LFO Speed | 0 … 99 | raw = v |
+| 12513 | 48 | 1 | 2nd LFO Phase | 0° … 270° | 0=0°, 1=90°, 2=180°, 3=270° |
+| 12515 | 50 | 1 | 2nd LFO Delay Time | 0 … 99 | raw = v |
+| 12517 | 52 | 1 | 2nd LFO Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12519 | 54 | 1 | 2nd LFO Pitch Mod Depth | 0 … 99 | raw = v |
+| 12521 | 56 | 1 | 2nd LFO Amp Mod Depth | 0 … 99 | raw = v |
+| 12523 | 58 | 1 | 2nd LFO Filter Mod Depth | 0 … 99 | raw = v |
+| 12525 | 60 | 1 | Algorithm Number | 1 … 88 | raw = v -1 |
+| 12527 | 62 | 1 | Feedback Level | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12529 | 64 | 1 | LFO Speed Range | Normal … Extended | 0=Normal, 1=Extended |
+| 12531 | 66 | 2 | LFO Extended Speed | 0 … 415 | raw = v |
+| 12533 | 68 | 1 | FM Depth | -99 … +99 | raw = v +128 |
+| 12535 | 70 | 1 | FM Harmonics | -99 … +99 | raw = v +128 |
+| 12537 | 72 | 1 | FM Attack | -99 … +99 | raw = v +128 |
+| 12539 | 74 | 1 | FM Decay | -99 … +99 | raw = v +128 |
+| 12541 | 76 | 1 | FM Sustain | -99 … +99 | raw = v +128 |
+| 12543 | 78 | 1 | FM Release | -99 … +99 | raw = v +128 |
+| 12545 | 80 | 1 | FM Texture | -99 … +99 | raw = v +128 |
+| 12551 | 86 | 1 | Filter Type | LPF24D … Thru | enum 0=LPF24D … 21=Thru |
+| 12553 | 88 | 2 | Filter Cutoff Frequency | 0 … 1023 | raw = v |
+| 12555 | 90 | 1 | Filter Cutoff Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12557 | 92 | 1 | Filter Resonance/Width | 0 … 127 | raw = v |
+| 12559 | 94 | 1 | Resonance Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12561 | 96 | 2 | HPF Cutoff Frequency | 0 … 1023 | raw = v |
+| 12563 | 98 | 1 | Distance | -128 … +127 | raw = v +128 |
+| 12565 | 100 | 1 | Filter Gain | 0 … 255 | raw = v |
+| 12567 | 102 | 1 | FEG Hold Time | 0 … 127 | raw = v |
+| 12569 | 104 | 1 | FEG Attack Time | 0 … 127 | raw = v |
+| 12571 | 106 | 1 | FEG Decay 1 Time | 0 … 127 | raw = v |
+| 12573 | 108 | 1 | FEG Decay 2 Time | 0 … 127 | raw = v |
+| 12575 | 110 | 1 | FEG Release Time | 0 … 127 | raw = v |
+| 12577 | 112 | 1 | FEG Hold Level | -128 … +127 | raw = v +128 |
+| 12579 | 114 | 1 | FEG Attack Level | -128 … +127 | raw = v +128 |
+| 12581 | 116 | 1 | FEG Decay 1 Level | -128 … +127 | raw = v +128 |
+| 12583 | 118 | 1 | FEG Decay 2 Level | -128 … +127 | raw = v +128 |
+| 12585 | 120 | 1 | FEG Release Level | -128 … +127 | raw = v +128 |
+| 12587 | 122 | 1 | FEG Depth | -64 … +63 | raw = v +64 |
+| 12589 | 124 | 1 | FEG Time Velocity Sensitivity Segment | Attack … All | 0=Attack, 1=Atk+Dcy, 2=Decay, 3=Atk+Rls, 4=All |
+| 12591 | 126 | 1 | FEG Time Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12593 | 128 | 1 | FEG Depth Vel Sensitivity | -64 … +63 | raw = v +64 |
+| 12595 | 130 | 1 | FEG Depth / Vel Curve | 0 … 4 | 0=0, 1=1, 2=2, 3=3, 4=4 |
+| 12597 | 132 | 1 | FEG Time Key Follow | -64 … +63 | raw = v +64 |
+| 12599 | 134 | 1 | FEG Time Key Follow Sensitivity Center Note | C -2 … G  8 | enum 0=C -2 … 127=G  8 |
+| 12601 | 136 | 1 | Filter Cutoff Key Follow | -200% … +200% | ESP-tabell |
+| 12619 | 154 | 1 | HPF Cutoff Key Follow | -200% … +200% | ESP-tabell |
 
-**Pre-OP block (negativa offsets från OP_BASE):**
+## 12.2 Operator (OP1; OPn = + 123·(n−1)) ★★★★★
 
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| -4 | keyOnReset | bool | 1=On |
-| -2 | freqMode | enum 0=Ratio, 1=Fixed | 0 |
+Coarse/Fine ligger på operator-rel 4/6 (abs 12676/12678); de är inte ESP-parametrar.
 
-**Freq / Spectral block (rel 0..14):**
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 0 | coarse | direct | 1 |
-| 2 | fine | direct | 0 |
-| 4 | detune | c15 | 0 |
-| 6 | pitchKey | direct | 0 |
-| 8 | pitchVel | c7 | 0 |
-| 10 | spectralForm | enum 0..6 | 0=Sine |
-| 12 | spectralSkirt | direct | 0 |
-| 14 | spectralResonance | direct | 0 |
-
-**spectralForm enum:** 0=Sine, 1=All1, 2=All2, 3=Odd1, 4=Odd2, 5=Res1, 6=Res2
-
-**PEG block (rel 16..20):**
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 16 | pegInitialLevel | c50 (raw = UI+50) | 50 |
-| 18 | pegAttackLevel | c50 | 50 |
-| 20 | pegAttackTime | direct | 0 |
-
-**OBS:** off 20 är **pegAttackTime** (PEG, vänster panel — INTE aegAttackTime!)
-
-**AEG block (rel 22..40):**
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 22 | pegDecayTime | direct | 0 |
-| 24 | aegAttackLevel | direct | 99 |
-| 26 | aegDecay1Level | direct | 99 |
-| 28 | aegDecay2Level | direct | 99 |
-| 30 | aegReleaseLevel | direct | 0 |
-| 32 | aegAttackTime | direct | 0 |
-| 34 | aegDecay1Time | direct | 0 |
-| 36 | aegDecay2Time | direct | 0 |
-| 38 | aegReleaseTime | direct | 40 |
-| 40 | aegHoldTime | direct | 0 |
-
-**OBS:** off 22 är **pegDecayTime** (PEG Decay — INTE aegDelayTime!). Off 32 är **aegAttackTime** (AEG, höger panel).
-
-**Key/Level scaling block (rel 42..56):**
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 42 | aegTimeKeyFollow | direct | 0 |
-| 44 | level | direct | 0 |
-| 46 | aegBreakPoint | raw = MIDI_note − 9 | 39 (=C3) |
-| 48 | lvlKeyLo | direct | 0 |
-| 50 | lvlKeyHi | direct | 0 |
-| 52 | curveLo | enum 0..3 | 0=-Linear |
-| 54 | curveHi | enum 0..3 | 0 |
-| 56 | levelVel | c7 | 0 |
-
-**curve enum:** 0=-Linear, 1=-Exp, 2=+Exp, 3=+Linear
-
-**LFO Mod Depths (per OP, rel 58..60 + 66..70):**
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 58 | secondLfoPitchModDepth | direct | 3 |
-| 60 | secondLfoAmpModDepth | direct | 3 |
-| 66 | firstLfoDest1Ratio | direct | 127 |
-| 68 | firstLfoDest2Ratio | direct | 127 |
-| 70 | firstLfoDest3Ratio | direct | 127 |
-
-## 12.3 FM-X Algoritm + Feedback (Part-level) ★★★★★
-
-| abs (Part 1) | Fält | Encoding | Default |
-|---|---|---|---|
-| 12525 | algorithm | raw = algo − 1 | 68 (algo 69 default) |
-| 12527 | feedback | direct | 0 |
-
-## 12.4 FM-X 2nd LFO Global (Part-level) ★★★★★
-
-Se sektion 5.3.
-
-## 12.5 FM-X OP Mute/Solo — EJ I BLOB ★★★★★
-
-OP Mute och OP Solo är real-time performance state och sparas INTE i YSFC-formatet. Ändras inte i binärfilen vid Save.
+| abs (Part 1) | rel | Byte | Fält (ESP-namn) | Visning | Kodning |
+|---|---|---|---|---|---|
+| 12672 | 0 | 1 | Oscillator Key On Reset | OFF … ON | 0=OFF, 1=ON |
+| 12674 | 2 | 1 | Oscillator Frequency Mode | Ratio … Fixed | 0=Ratio, 1=Fixed |
+| 12680 | 8 | 1 | Detune | -15 … +15 | raw = v +15 |
+| 12682 | 10 | 1 | Pitch Key Follow Sensitivity | 0 … 99 | raw = v |
+| 12684 | 12 | 1 | Pitch Velocity Sensitivity | -7 … +7 | raw = v +7 |
+| 12686 | 14 | 1 | Spectral Form | Sine … Res 2 | 0=Sine, 1=All 1, 2=All 2, 3=Odd 1, 4=Odd 2, 5=Res 1, 6=Res 2 |
+| 12688 | 16 | 1 | Spectral Skirt | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12690 | 18 | 1 | Spectral Resonance | 0 … 99 | raw = v |
+| 12692 | 20 | 1 | PEG Initial Level | -50 … +50 | raw = v +50 |
+| 12694 | 22 | 1 | PEG Attack Level | -50 … +50 | raw = v +50 |
+| 12696 | 24 | 1 | PEG Attack Time | 0 … 99 | raw = v |
+| 12698 | 26 | 1 | PEG Decay Time | 0 … 99 | raw = v |
+| 12700 | 28 | 1 | AEG Attack Level | 0 … 99 | raw = v |
+| 12702 | 30 | 1 | AEG Decay 1 Level | 0 … 99 | raw = v |
+| 12704 | 32 | 1 | AEG Decay 2 Level | 0 … 99 | raw = v |
+| 12706 | 34 | 1 | AEG Release(Hold) Level | 0 … 99 | raw = v |
+| 12708 | 36 | 1 | AEG Attack Time | 0 … 99 | raw = v |
+| 12710 | 38 | 1 | AEG Decay 1 Time | 0 … 99 | raw = v |
+| 12712 | 40 | 1 | AEG Decay 2 Time | 0 … 99 | raw = v |
+| 12714 | 42 | 1 | AEG Release Time | 0 … 99 | raw = v |
+| 12716 | 44 | 1 | AEG Hold Time | 0 … 99 | raw = v |
+| 12718 | 46 | 1 | AEG Time Key Follow | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12720 | 48 | 1 | Operator Level | 0 … 99 | raw = v |
+| 12722 | 50 | 1 | Level Scaling Break Point | A -1 … C  8 | enum 0=A -1 … 99=C  8 |
+| 12724 | 52 | 1 | Level Scaling Low Depth | 0 … 99 | raw = v |
+| 12726 | 54 | 1 | Level Scaling High Depth | 0 … 99 | raw = v |
+| 12728 | 56 | 1 | Level Scaling Low Curve | -Linear … +Linear | 0=-Linear, 1=-Exp, 2=+Exp, 3=+Linear |
+| 12730 | 58 | 1 | Level Scaling High Curve | -Linear … +Linear | 0=-Linear, 1=-Exp, 2=+Exp, 3=+Linear |
+| 12732 | 60 | 1 | Level Velocity Sensitivity | -7 … +7 | raw = v +7 |
+| 12734 | 62 | 1 | Pitch Mod Depth Offset | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12736 | 64 | 1 | Amp Mod Depth Offset | 0 … 7 | 0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7 |
+| 12738 | 66 | 1 | Pitch Controller Sensitivity | -7 … +7 | raw = v +7 |
+| 12740 | 68 | 1 | Level Controller Sensitivity | -7 … +7 | raw = v +7 |
 
 ---
 
 # 13. Engine-data: Drum ★★★★★
 
-**Engine-storlek:** 4963 bytes (4968 i pool med separator).
+Block 4968 byte = 00 + u32 73 + 73 × (u32 64 + 64 B). Key k:s data = blockstart + 9 + (k−1)·68 (Part 1: `12469 + (k−1)·68`); key k spelar MIDI-not 23 + k (key 1 = not 24 = C0 med C3 = 60). Drum-parter använder den gemensamma Part Common-layouten. Alla key-fält är u16 LE.
 
-## 13.1 Drum-key arkitektur
+## 13.1 Drum key-fält ★★★★★
 
-```
-DRUM_KEY1_BASE   = 12469   # Part 1 solo, key 1 = C0 (MIDI 12)
-DRUM_KEY_STRIDE  = 68      # bytes per drum key
-DRUM_KEY_COUNT   = 73      # C0..C6 inclusive (MIDI 12..84)
-```
-
-Drum-keys area: `[12469:17433]` = 4964 bytes.
-
-## 13.2 Per-Drum-Key fält (rel 0..62) ★★★★★
-
-27 fält per key, alla binärverifierade -76.
-
-| Rel | Fält | Encoding | Default |
-|---|---|---|---|
-| 0 | drumKeySW | bool | 1=ON |
-| 4 | drumKeyRcvNoteOff | bool | 0=Off |
-| 6 | drumKeyAssignMode | enum (0=Single, 1=Multi) | 1 |
-| 8 | drumKeyGroup | enum (0=Off, 1-26 = A-Z) | 0 |
-| 10..11 | drumKeyWaveformNumber | u16le | 28 |
-| 12 | drumKeyPan | c64 | 64 (Center) |
-| 14 | drumKeyRandomPan | direct 0..127 | 0 |
-| 16 | drumKeyAlternatePan | c64 | 64 |
-| 22 | drumKeyConnect | enum (1=InsA, ...) | 1 |
-| 26 | drumKeyLevel | direct | 127 |
-| 28 | drumKeyLevelVel | c64 | 64 |
-| 30 | drumKeyTimeAttack | direct | 0 |
-| 32 | drumKeyTimeDecay1 | direct | 96 |
-| 34 | drumKeyTimeDecay2 | direct | 80 |
-| 36 | drumKeyLevelDecay1 | direct | 127 |
-| 38 | drumKeyCoarse | c64 | 64 |
-| 40 | drumKeyFine | c64 | 64 |
-| 42 | drumKeyPitchVel | c64 | 64 |
-| 44..45 | drumKeyFilterCutoff | u16le | 1023 (max) |
-| 46 | drumKeyFilterCutoffVel | c64 | 64 |
-| 48 | drumKeyFilterResonance | direct | 0 |
-| 50..51 | drumKeyHpfCutoff | u16le | 0 |
-| 52 | drumKeyEqType | enum (0=2-band, 1=P.EQ, 2=Boost6, 5=Thru) | 0 |
-| 56 | drumKeyEqLowFreq | u8 logaritmisk (~25 step/oct) | 54 (=62.5 Hz) |
-| 58 | drumKeyEqLowGain | c64 ±24 dB | 64 |
-| 60 | drumKeyEqHiFreq | u8 logaritmisk | 231 (=7.4 kHz) |
-| 62 | drumKeyEqHiGain | c64 ±24 dB | 64 |
-
-**EQ Gain encoding:** raw = 64 + UI_dB × (64/24)
-**EQ Freq encoding:** u8 logaritmisk, ~25 step/oktav. 54=62.5 Hz, 156=987 Hz, 231=7.4 kHz, 214=4.88 kHz.
-
-**Unused offsets inom key (default 0 eller udda värden, ej UI-mappade):**
-rel 1-3, 5, 7, 9, 11, 13, 15, 17-21, 23-25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53-55, 57, 59, 61, 63-66. Rel 18 (default 90) och 67 (default 64) har non-zero defaults — sannolikt internal padding/sub-state.
-
-```python
-def drum_key_abs(field_name, key_idx):
-    """key_idx: 0..72 (C0..C6)"""
-    return 12469 + key_idx * 68 + DRUM_KEY[field_name]
-```
-
-## 13.3 Drum Part Common ★★★★★
-
-| abs (Part 1) | rel_part | Fält | Encoding | Default |
-|---|---|---|---|---|
-| 6736 | 28 | drumPartElemPanToggle | bool | 1=ON |
-| 6802 | 94 | drumPartArpPlayOnly | bool | 0 |
-| 6819 | 111 | drumPartVelLimitLow | direct | 1 |
-| 6821 | 113 | drumPartVelLimitHigh | direct | 127 |
-| 6823 | 115 | drumPartNoteLimitLow | MIDI note | 0 (C-2) |
-| 6825 | 117 | drumPartNoteLimitHigh | MIDI note | 127 (G8) |
-| 6827 | 119 | drumPartVelDepth | c64 | 64 |
-| 6829 | 121 | drumPartVelOffset | c64 | 64 |
-| 6831 | 123 | drumPartVolume (= EF Part Output) | direct | 100 |
-| 6833 | 125 | drumPartPan | c64 | 64 |
-| 6835 | 127 | drumPartReverbSend | direct | 0 |
-| 6837 | 129 | drumPartVariationSend | direct | 0 |
-| 6839 | 131 | drumPartDryLevel | direct | 127 |
-| 6847 | 139 | drumPartOutput | enum (0=Main, 9=USB1+2) | 0 |
-| 6867 | 159 | drumPartFilterCutoff | c64 | 64 |
-| 6869 | 161 | drumPartResonance | c64 | 64 |
-| 6913 | 205 | drumPitchBendUpper | c64 | 66 (=+2) |
-| 6915 | 207 | drumPitchBendLower | c64 | 62 (=−2) |
-| 6917 | 209 | drumDetuneHz | direct (eller u8) | 128 |
-| 6919 | 211 | drumNoteShift | c64 | 64 |
-| 6961 | 253 | drumPart2EqType | enum (0=2band, 2=HPF) | 0 |
-
-## 13.4 Drum-key kollaterala bytes ★★★★★
-
-Vid varje Drum-key-redigering uppdateras automatiskt: `[6715, 6716, 6721]`. Tillagt i `DRUM_COLLATERAL_BYTES` för korrekt round-trip — filtreras vid diff men måste matchas vid skriv.
-
-**Notering:** ESP UI:s "Key"-väljare ändrar bara navigation, inte data. Per-key-data lagras dock korrekt i blobben (verifierat genom att samma SW=0x01-mönster återupprepas var 68:e byte).
+| rel | Byte | Fält | Kodning / intervall | Status | Anmärkning |
+|---|---|---|---|---|---|
+| 0 | 2 | Drum Key Switch | 0/1 | ESP hörbar |  |
+| 2 | 2 | (reserved, must be 0) | 0 | ESP hörbar | värde ≠ 0 tystar keyn; ESP sparar 0 |
+| 4 | 2 | Receive Note Off | 0/1 | ESP offset |  |
+| 6 | 2 | Key Assign Mode | 0 Single, 1 Multi | ESP offset |  |
+| 8 | 2 | Alternate Group |  | ESP offset | ESP sparar värdet utan begränsning |
+| 10 | 2 | Waveform Number | u16, high byte 0–29 | ESP hörbar | hög byte används |
+| 12 | 2 | Pan | raw = v + 64 | ESP hörbar |  |
+| 14 | 2 | Random Pan | 0–127 | ESP hörbar |  |
+| 16 | 2 | Alternate Pan | raw = v + 64 | ESP hörbar |  |
+| 18 | 2 | (unnamed field) | 0–127 | ESP offset |  |
+| 20 | 2 | (unnamed field) | default 64 | ESP offset |  |
+| 22 | 2 | Drum Key Connect | 0 Thru, 1 InsA, 2 InsB | ESP hörbar |  |
+| 24 | 2 | (unnamed field) | default 64 | ESP offset |  |
+| 26 | 2 | Level | 0–127 | ESP hörbar |  |
+| 28 | 2 | Level Velocity Sensitivity | raw = v + 64 | ESP hörbar | kraftig verkan, som element rel 93 |
+| 30 | 2 | AEG Attack Time | 0–127 | ESP hörbar |  |
+| 32 | 2 | AEG Decay 1 Time | 0–127 | ESP hörbar |  |
+| 34 | 2 | AEG Decay 2 Time | 0–127 | ESP hörbar |  |
+| 36 | 2 | AEG Decay 1 Level | 0–127 | ESP hörbar |  |
+| 38 | 2 | Coarse Tune | raw = v + 64, 16–112 (±48) | ESP hörbar |  |
+| 40 | 2 | Fine Tune | raw = v + 64 | ESP hörbar |  |
+| 42 | 2 | Pitch Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 44 | 2 | Filter Cutoff | u16 0–1023 (high byte 0–3) | ESP hörbar | hög byte används |
+| 46 | 2 | Filter Cutoff Velocity Sensitivity | raw = v + 64 | ESP hörbar |  |
+| 48 | 2 | Filter Resonance | 0–127 | ESP hörbar |  |
+| 50 | 2 | HPF Cutoff | u16 0–1023 (high byte 0–3) | ESP hörbar | hög byte används |
+| 52 | 2 | EQ Type | 0–5 | ESP hörbar |  |
+| 54 | 2 | EQ Q | 0–31 | ESP intervall | samma intervall som elementets EQ Q |
+| 56 | 2 | EQ Low Frequency |  | ESP hörbar |  |
+| 58 | 2 | EQ Low Gain | 32–96 (±12 dB, 2.667 raw/dB) | ESP hörbar |  |
+| 60 | 2 | EQ High Frequency | 131–241 | ESP hörbar |  |
+| 62 | 2 | EQ High Gain | 32–96 (±12 dB, 2.667 raw/dB) | ESP hörbar |  |
 
 ---
 
@@ -3277,10 +2743,8 @@ Adresskonventionerna får inte blandas ihop:
 | Konvention | Element 1 base | Användning |
 |---|---:|---|
 | audit abs | 12469 | dokumentation och binära testoffsets |
-| `AWM2_ELEM_LAYOUT` base | 12520 | aktiv layoutkod |
-| `AWM2_ELEM1_BASE` | 12532 | helper-offsets för binärverifiering |
+| `AWM2_ELEM_LAYOUT`, `AWM2_ELEMENT_FIELDS`, `AWM2_ELEM1_BASE` | 12469 | elementdatans start (serializer) |
 
-Konversion: `AWM2_ELEM_LAYOUT_offset + 51 = AWM2_ELEMENT_FIELDS_rel` i audit-relativ konvention.
 
 ### FM-X engine-täckning
 
@@ -3325,12 +2789,7 @@ Drum använder annan offsetkonvention och annan Part Common-tolkning än AWM2/FM
 | DRUM_PART_COMMON | 27 UI-fält, binärverifierade |
 | Insertion FX | delad Part-level InsA/InsB-struktur |
 
-Drum filoffset-konversion skiljer sig från övriga engines:
-
-| Engine | audit → filoffset-konversion |
-|---|---|
-| AWM2 / AN-X / FM-X | `file_offset = audit + 687` |
-| Drum | `file_offset = audit + 669` |
+Filoffset beror på filen: filoffset = blob-offset + start på DPFM `Data`-payloaden (t.ex. 687 i AWM2/AN-X/FM-X-baselines och 669 i Drum-baselinen som användes vid testerna).
 
 Drum key-zonen använder 73 keys med 68-byte stride. Key-mönstret `01 00 00 00 00 00 01 00` identifierar SW=1 och AssignMode=1. Kända key-positioner inkluderar Key 1 vid filoffset 13138, Key 36 vid 15518 och Key 73 vid 18034 i verifierad baseline-konvention.
 
@@ -3382,81 +2841,44 @@ def part_field_abs(part_idx, payload_offset):
 
 ## 19.2 Engine-pool ★★★★★
 
+`serializer/esp_layout.py` innehåller den ESP-verifierade strukturen och fälttabellerna:
+
 ```python
-ENGINE_POOL_SEP_SIZE = 5
-ENGINE_DATA_SIZE = {
-    'ANX':  684,
-    'AWM2': 2503,
-    'FMX':  1143,
-    'Drum': 4963,
-}
-
-def get_engine_pool_start(num_parts):
-    return 6701 + num_parts * 5765
-
-def get_engine_addr(num_parts, part_engines, part_index):
-    pool_start = get_engine_pool_start(num_parts)
-    offset = 0
-    for i in range(part_index):
-        offset += ENGINE_DATA_SIZE[part_engines[i]] + 5
-    return pool_start + offset
-
-def parse_engine_type_from_name(blob, sub_blob_start):
-    name_bytes = bytes(blob[sub_blob_start + 4 : sub_blob_start + 25])
-    name = name_bytes.decode('latin-1', errors='replace')
-    if '(AN-X)' in name: return 'ANX'
-    if '(AWM2)' in name: return 'AWM2'
-    if '(FM-X)' in name: return 'FMX'
-    if 'Drum'   in name: return 'Drum'   # OBS: utan parentes
-    return 'Unknown'
+from esp_layout import walk_engine_blocks, field_offset, get_value, set_value
+blocks = walk_engine_blocks(blob)            # part, engine, start, size, magic, rel0
+off, size = field_offset(blob, 'ANX_FILTER', 'filter_cutoff', part=2, unit=1)
+engine_pool_start(P) = 6701 + P*5765 - 6
+engine_block_size('AWM2', n) = 4 + 313*n; 'AN-X' 689; 'FM-X' 1148; 'Drum' 4968
 ```
 
 ## 19.3 AWM2 Element ★★★★★
 
 ```python
-AWM2_HEADER_SIZE    = 27
+AWM2_ELEM1_BASE     = 12469   # element 1:s data, Part 1
 AWM2_ELEMENT_STRIDE = 313
-AWM2_ELEMENT_COUNT  = 8
-
-def get_awm2_element_offset(element_idx):
-    return 27 + element_idx * 313
-
-def get_awm2_element_addr(engine_start_abs, element_idx):
-    return engine_start_abs + get_awm2_element_offset(element_idx)
+awm2_element_base(block_start, n) = block_start + 9 + (n-1)*313
 ```
 
 ## 19.4 FM-X OP ★★★★★
 
 ```python
-FMX_OP1_BASE  = 12676   # Part 1, solo
+FMX_OP1_BASE  = 12672   # operator 1:s data, Part 1 (ESP-rel 207)
 FMX_OP_STRIDE = 123
-
-def fmx_op_base(op_idx, part_idx=0):
-    """op_idx = 0..7"""
-    return FMX_OP1_BASE + op_idx * FMX_OP_STRIDE + (part_idx * 5765)
 ```
 
 ## 19.5 AN-X OSC ★★★★★
 
 ```python
-ANX_OSC1_BASE  = 12638
-ANX_OSC_STRIDE = 125
-
-def anx_osc_base(osc_idx, part_idx=0):
-    """osc_idx = 0..2"""
-    return ANX_OSC1_BASE + osc_idx * ANX_OSC_STRIDE + (part_idx * 5765)
+ANX_OSC1_BASE   = 12626  # oscillator 1:s data, Part 1 (ESP-rel 161), stride 125
+ANX_FILTER_BASE = 13005  # filter 1:s data (ESP-rel 540), stride 77
 ```
 
 ## 19.6 Drum-key ★★★★★
 
 ```python
-DRUM_KEY1_BASE   = 12469
-DRUM_KEY_STRIDE  = 68
-DRUM_KEY_COUNT   = 73
-
-def drum_key_abs(field_name, key_idx):
-    """key_idx: 0..72 (C0..C6)"""
-    return 12469 + key_idx * 68 + DRUM_KEY[field_name]
+DRUM_KEY1_BASE  = 12469   # key 1:s data, Part 1
+DRUM_KEY_STRIDE = 68
+DRUM_KEY_COUNT  = 73      # key k = MIDI-not 23 + k
 ```
 
 ## 19.7 Receive Switch ★★★★★

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YSFC Forge Performance Editor v5.6</title>
+<title>YSFC Forge Performance Editor v5.7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -959,7 +959,7 @@ main > * { min-width: 0; min-height: 0; }
 <body>
 
 <header>
-  <div class="logo">YSFC<span class="logo-dot">.</span>FORGE<span class="logo-sub">Performance Editor v5.6</span></div>
+  <div class="logo">YSFC<span class="logo-dot">.</span>FORGE<span class="logo-sub">Performance Editor v5.7</span></div>
   <span id="enginePill" class="engine-pill hidden"></span>
   <div class="h-gap"></div>
 
@@ -1033,24 +1033,21 @@ main > * { min-width: 0; min-height: 0; }
 <div class="toast" id="toast"></div>
 <script>
 // ═══════════════════════════════════════════════════════════════════
-// YSFC Forge Performance Editor v5.6
-// Engines: AWM2 · FM-X · AN-X · Drum
-// Based on serializer v5.10+ — all binary-verified offsets
+// YSFC Forge Performance Editor v5.7
+// Engines: AWM2 · FM-X · AN-X · Drum (MODX M / MONTAGE M / ESP Y2L)
 //
-// v5.6: Defensive Y2L container hardening.
-// - Validates modern EPFM 5 × 128 Performance IDs (0..639) before export.
-// - Validates EPFM NUL-tail 32-bit alignment before export.
-// - Does not rewrite EPFM records; invalid containers are blocked fail-closed.
-//
-// v5.4: Multi-part support (up to 16 parts per performance).
-// - State: currentPart (1-based), numParts, partEngines[] per performance.
-// - Part selector rendered above sub-nav when numParts > 1.
-// - selectPart(n) switches engine, tab and sub-element for the selected part.
-// - All render functions use partDelta(S.currentPart) to offset engine pool
-//   constants (FMX_OP1_BASE, AWM2_ELEM1_BASE, ANX_OSC_BASES, DRUM_KEY1_BASE,
-//   DRUM_PART_COMMON, AWM2_PART_AEG/FEG, ANX_PRE_OSC, FMX_PRE_OP) correctly.
-// - detectPartEngines() reads part 1 from EPFM bits, parts 2-N from sub-blob
-//   0x00000015 separators in the blob.
+// Offsets and encodings are the ESP-measured layout (docs/ESP_ENGINE_REFERENCE.md).
+// - Part Common fields: part-1 address + (part-1) * 5765.
+// - Engine fields: part-1 address + engDelta(part). engineBlocks() walks the
+//   engine pool (S = 6701 + P*5765 - 6, block = 00 + u32 BE magic + data,
+//   ESP rel 0 = block start + 5), so mixed engines and every AWM2 element
+//   count are addressed correctly.
+// - AN-X and FM-X fields are rendered from the ESPF table (offset, size,
+//   ESP encoding and range of every ESP parameter).
+// - 2-byte AWM2 element / Drum key fields: only the low byte is edited; the
+//   high byte stays 0 except waveform, cutoff and HPF.
+// - Export validates modern EPFM Performance IDs (5 × 128) and the EPFM NUL-tail
+//   32-bit alignment; invalid containers are blocked.
 // ═══════════════════════════════════════════════════════════════════
 
 // ─── THEME ────────────────────────────────────────────────────────
@@ -1066,7 +1063,7 @@ document.getElementById('themeBtn').addEventListener('click', () => {
   applyTheme(currentTheme);
 });
 
-// ─── CONSTANTS (from serializer v5.10) ─────────────────────────────
+// ─── CONSTANTS ───────────────────────────────────────────────────────
 
 // Common
 const PART_BASE = 6708;
@@ -1081,78 +1078,21 @@ const ENGINE_DATA_SIZES = {
 const ENGINE_POOL_SEP = 5;
 
 // ═══ FM-X ═══════════════════════════════════════════════════════════
-const FMX_OP1_BASE  = 12676;
+// Part-1 addresses (ESP rel 0 = 12465); other parts: + engDelta(part).
+const FMX_OP1_BASE  = 12672;   // operator 1 data (ESP rel 207)
 const FMX_OP_STRIDE = 123;
 const FMX_OP_COUNT  = 8;
-const FMX_ALG_ABS   = 12525;
-const FMX_FB_ABS    = 12527;
 
-// Per-OP field offsets (relative to op_base)
-const FMX_OP_OFF = {
-  coarse: 0, fine: 2, detune: 4,
-  pitch_key_fixed: 6, pitch_vel_fixed: 8,
-  spectral: 10, spectral_skirt: 12, spectral_resonance: 14,
-  level_initial: 16, level_attack: 18,
-  time_attack: 20, time_delay: 22,
-  aeg_attack_level: 24, aeg_decay1_level: 26, aeg_decay2_level: 28, aeg_release_level: 30,
-  attack: 32, decay1: 34, decay2: 36, release: 38,
-  hold: 40, time_key: 42, level: 44,
-  aeg_breakpoint: 46, lvl_key_lo: 48, lvl_key_hi: 50,
-  curve_lo: 52, curve_hi: 54, level_vel: 56,
-  lfo2_pitch_mod_dest: 58, lfo2_amp_mod_dest: 60
-};
-
-const FMX_SPECTRAL_FORMS = ['Sine','All1','All2','Odd1','Odd2','Res1','Res2'];
-
-// Pre-OP fields (relative to engine_base = 12466)
-const FMX_PRE_OP = {
-  peg_pitch_velocity: 11, peg_random_pitch: 13, peg_pitch_key: 15, peg_center_key: 17,
-  peg_level_initial: 19, peg_level_attack: 21, peg_level_decay1: 23, peg_level_decay2: 25, peg_level_release: 27,
-  peg_time_attack: 29, peg_time_decay1: 31, peg_time_decay2: 33, peg_time_release: 35,
-  peg_depth_velocity: 37, peg_depth: 39, peg_time_key: 41,
-  lfo_wave: 43, key_on_reset: 51, algo: 59, feedback: 61,
-  second_lfo_extended: 63, second_lfo_wave_speed: 65,
-  filter_type: 81, filter_cutoff_lo: 83, filter_cutoff_vel: 85,
-  filter_resonance: 87, filter_resonance_vel: 89, filter_hpf_cutoff: 91,
-  feg_gain: 95, feg_hold_time: 97, feg_attack_time: 99,
-  feg_decay_time: 101, feg_sustain_time: 103, feg_release_time: 105,
-  feg_hold_level: 107, feg_attack_level: 109, feg_decay_level: 111,
-  feg_sustain_level: 113, feg_release_level: 115,
-  feg_depth: 117, feg_segment: 119, feg_time_vel: 121, feg_depth_vel: 123, feg_curve: 125,
-  time_key_scaling: 127, center_key: 129,
-  break_point_1: 133, break_point_2: 135, break_point_3: 137, break_point_4: 139,
-  cutoff_offset_1: 141, cutoff_offset_2: 143, cutoff_offset_3: 145, cutoff_offset_4: 147
-};
-
-const FMX_FILTER_TYPES = {
-  21: 'Thru', 4: 'LPF12+HPF12', 1: 'LPF24', 2: 'LPF18', 5: 'HPF24'
-};
-
-const FMX_PEG_DEPTH = ['8 oct','2 oct','1 oct','0.5 oct'];
-
-const FMX_LFO_WAVES = ['Triangle','Triangle+','SawUp','SawDown','Squ1/4','Squ1/3',
-                       'Squ','Squ2/3','Squ3/4','Trapezoid','S/H1','S/H2','User1','User2'];
-
-const FMX_LFO_DEST = ['Pitch','Pan','Amp','Filter','FM Color','LFO1 Speed','LFO1 Depth','Pitch+Amp'];
-
-const FMX_ALGO_CARRIERS = {
-  // Algorithm 1..70 — which OPs are carriers (1-indexed)
-  // (Subset shown; full list in serializer)
-  1: [1], 2: [1,2], 3: [1,3], 4: [1], 5: [1,2], 6: [1,2,3,4],
-  // Most common in init voice = algo 70 (raw byte = 69)
-  70: [1,2,3,4,5,6,7,8]
-};
+// Operator overview offsets (relative to operator data start)
+const FMX_OP_OFF = { key_on_reset: 0, freq_mode: 2, coarse: 4, fine: 6, detune: 8, level: 48 };
 
 // ═══ AWM2 ════════════════════════════════════════════════════════════
-const AWM2_ELEM1_BASE  = 12469;  // FIXED 2026-05-16: was 12532 (off by +63 vs this app's
-                                 // blob origin at dataOff=12). Confirmed via control test
-                                 // AWM2_Waveform_Mellow/BellAir.Y2L — all element fields
-                                 // (waveform/pan/level/enable/coarse) now read correctly.
+const AWM2_ELEM1_BASE  = 12469;  // element 1 data (AWM2 block start + 9)
 const AWM2_ELEM_STRIDE = 313;
 const AWM2_ELEM_COUNT  = 8;
 
-// Per-element offsets (relative to element_base, +51 vs audit_abs)
-// All values verified ★★★★★
+// Per-element offsets (relative to element data start). Sub-blocks 2–5 are
+// u16 LE; the offset is the low byte.
 const AWM2_ELEM = {
   enable: 0, keyondly_sync: 1, aeg_half_damper: 2, extended_lfo: 6,
   elem_group: 49, waveform_lo: 51, pan: 59,
@@ -1173,15 +1113,15 @@ const AWM2_ELEM = {
   level_key: 141, amp_release_adj: 143,
   coarse_tune: 149, fine_tune: 151, pitch_vel: 153, pitch_random: 155,
   pitch_key: 157, peg_center_key: 159, fine_key: 161, peg_hold_time: 163,
-  peg_signature: 169,
+  peg_attack_time: 165, peg_decay1_time: 167, peg_decay2_time: 169, peg_release_time: 171,
   peg_level_hold: 173, peg_level_attack: 175,
   peg_level_decay1: 177, peg_level_decay2: 179, peg_level_release: 181,
-  peg_segment: 185, peg_time_vel: 187, peg_depth_vel: 189, peg_curve: 191,
+  peg_depth: 183, peg_segment: 185, peg_time_vel: 187, peg_depth_vel: 189, peg_curve: 191,
   peg_time_key: 193,
   filter_type: 201, filter_cutoff_lo: 203, filter_cutoff_vel: 205,
   filter_resonance: 207, filter_resonance_vel: 209,
   hpf_cutoff_lo: 211, filter_distance: 213, filter_gain: 215,
-  filter_time_attack: 219, filter_time_decay1: 221, filter_time_decay2: 223,
+  filter_time_hold: 217, filter_time_attack: 219, filter_time_decay1: 221, filter_time_decay2: 223,
   filter_time_release: 225,
   filter_level_hold: 227, filter_level_attack: 229,
   filter_level_decay1: 231, filter_level_decay2: 233, filter_level_release: 235,
@@ -1191,7 +1131,7 @@ const AWM2_ELEM = {
   filter_scaling_bp1: 251, filter_scaling_bp2: 253, filter_scaling_bp3: 255, filter_scaling_bp4: 257,
   filter_scaling_cutoff_offset1: 259, filter_scaling_cutoff_offset2: 261,
   filter_scaling_cutoff_offset3: 263, filter_scaling_cutoff_offset4: 265,
-  hpf_cutoff_key: 269,
+  cutoff_key: 267, hpf_cutoff_key: 269,
   eq_type: 271, eq_q_or_resonance: 273,
   eq_low_freq: 275, eq_low_gain: 277, eq_high_freq: 279, eq_high_gain: 281,
   lfo_wave: 283, lfo_keyonreset: 285, lfo_delay: 287,
@@ -1203,114 +1143,42 @@ const AWM2_ELEM = {
   lfo_speed_extended: 307
 };
 
+// Element filter types (same list as the FM-X filter; MODX M Data List)
 const AWM2_FILTER_TYPES = {
-  1: 'LPF24A', 2: 'LPF18', 3: 'LPF18s', 4: 'LPF12', 5: 'LPF12+HPF12',
-  6: 'LPF12+BPF6', 7: 'LPF6', 8: 'LPF24+HPF6',
-  9: 'HPF24', 10: 'HPF12', 11: 'HPF6',
-  12: 'BPF12D', 13: 'BPF6', 14: 'BPF12W',
-  15: 'BEF12', 16: 'BEF6', 17: 'DualBEF',
-  18: 'DualLPF', 19: 'DualHPF', 20: 'DualBPF', 21: 'Thru'
+  0: 'LPF24D', 1: 'LPF24A', 2: 'LPF18', 3: 'LPF18s', 4: 'LPF12+HPF12',
+  5: 'LPF6+HPF12', 6: 'HPF24D', 7: 'HPF12', 8: 'BPF12D', 10: 'BPFw',
+  11: 'BPF6', 12: 'BEF12', 13: 'BEF6', 14: 'DualLPF', 15: 'DualHPF',
+  16: 'DualBPF', 17: 'DualBEF', 19: 'LPF12+BPF6', 21: 'Thru'
 };
 
 const AWM2_EQ_TYPES = ['2-Band','P.EQ','Boost6','Boost12','Boost18','Thru'];
-
 const AWM2_LFO_WAVES = ['Saw','Tri','Square'];
-
 const AWM2_XA_CONTROL = ['Normal','Legato','KeyOff','Cycle','Random','A.Sw Off','A.Sw1 On','A.Sw2 On'];
-
 const AWM2_ELEM_CONNECT = ['Thru','InsA','InsB'];
-
 const AWM2_PEG_DEPTH = ['8 oct','2 oct','1 oct','0.5 oct'];
 const AWM2_SEGMENT = ['Hold','Attack','Decay1','Decay2','All'];
-const AWM2_CURVE = ['Standard','Fixed','Reverse','Stage','Sigmoid'];
+const AWM2_CURVE = ['0','1','2','3','4'];
 
-// AWM2 Part FEG (Part-level)
-const AWM2_PART_FEG = { attack: 6857, decay: 6859, sustain: 6861, release: 6863 };
+// Part AEG / FEG offsets (Part Common rel 148..162, all engines; part 1)
 const AWM2_PART_AEG = { attack: 6849, decay: 6851, sustain: 6853, release: 6855 };
+const AWM2_PART_FEG = { attack: 6857, decay: 6859, sustain: 6861, release: 6863 };
 
 // ═══ AN-X ═══════════════════════════════════════════════════════════
-const ANX_PRE_OSC = {
-  alternate_pan_anx: 12467, scaling_pan_anx: 12469,
-  unison_voices: 12477, unison_detune: 12479, unison_spread: 12481,
-  part_key_on_delay_sw: 12482, part_half_damper_sw: 12483,
-  osc_reset_mode: 12485, voltage_drift: 12487, ageing: 12489,
-  peg_time_vel: 12499,
-  pitch_lfo_speed_lo: 12503, pitch_lfo_phase: 12507,
-  pitch_lfo_delay: 12509, pitch_lfo_fadein: 12511,
-  noise_tone: 12513, noise_connect: 12515,
-  feg_attack: 12517, feg_decay: 12519, feg_sustain: 12521, feg_release: 12523,
-  feg_time_vel: 12529,
-  filter_lfo_wave: 12531, filter_lfo_speed_lo: 12533,
-  filter_lfo_phase: 12537, filter_lfo_delay: 12539, filter_lfo_fadein: 12541,
-  amp_level: 12543, amp_level_vel: 12545,
-  amp_lfo_depth: 12547, amp_drive: 12551,
-  amp_aeg_attack: 12549, amp_aeg_decay: 12551, amp_aeg_sustain_lo: 12553,
-  amp_aeg_release: 12555, amp_aeg_time_vel: 12557,
-  amp_lfo_wave: 12563, amp_lfo_speed_lo: 12565,
-  amp_lfo_phase: 12569, amp_lfo_delay: 12571, amp_lfo_fadein: 12573
-};
-
-const ANX_OSC_BASES = { 1: 12626, 2: 12751, 3: 12876 };
+const ANX_OSC_BASES = { 1: 12626, 2: 12751, 3: 12876 };   // oscillator data, stride 125
 const ANX_OSC_STRIDE = 125;
-
-const ANX_OSC_OFF = {
-  waveform: 0, octave: 2,
-  pitch_lo: 4, peg_depth_lo: 6, peg_depth_vel: 8,
-  pitch_lfo_depth_lo: 10, sync_pitch: 12,
-  sync_vel: 14, sync_eg_depth: 16, sync_lfo_depth: 18,
-  pulse_width: 20, pulse_width_vel: 22,
-  pulse_width_eg_depth: 24, pulse_width_lfo_depth: 26,
-  wave_shaper: 28, wave_shaper_vel: 30,
-  shaper_eg_depth: 32, shaper_lfo_depth: 34,
-  fm_level_vel: 38, ring_mod: 40,
-  key_on_reset: 46,
-  out_level_lo: 48, out_level_vel: 50,
-  eg_attack: 52, eg_decay: 54, eg_sustain: 56, eg_release: 58
-};
-
-const ANX_FILTER1 = {
-  type: 13005, cutoff_lo: 13007, cutoff_vel: 13009,
-  feg_depth_lo: 13011, feg_depth_vel: 13013,
-  lfo_depth_lo: 13015, cutoff_key: 13017,
-  resonance: 13019, resonance_vel: 13021,
-  drive: 13023, drive_vel: 13025, out_level: 13027
-};
-const ANX_FILTER2 = {
-  type: 13082, cutoff_lo: 13084, cutoff_vel: 13086,
-  feg_depth_lo: 13088, feg_depth_vel: 13090,
-  lfo_depth_lo: 13092, cutoff_key: 13094,
-  resonance: 13096, resonance_vel: 13098,
-  drive: 13100, drive_vel: 13102, out_level: 13104
-};
-
-const ANX_WAVEFOLDER = {
-  amount: 13116, vel: 13118, eg_depth: 13120,
-  modlfo_depth: 13122, texture: 13124, type: 13126
-};
-const ANX_MOD_EG = {
-  attack: 13128, decay: 13130, sustain: 13132, release: 13134
-};
-const ANX_MOD_LFO = {
-  wave: 13138, speed_lo: 13140, delay: 13146, fadein: 13148
-};
-
-const ANX_WAVES = ['Saw','Triangle','Square','Sine','Noise'];
+const ANX_FILTER_BASES = { 1: 13005, 2: 13082 };          // filter data, stride 77
+const ANX_WAVES = ['Saw1','Saw2','Square','Triangle','Sine'];
 const ANX_OCTAVES = ['64\'','32\'','16\'','8\'','4\'','2\'','1\''];
-const ANX_FILTER_TYPES = {
-  0: 'LPF6', 1: 'LPF12', 2: 'LPF18', 3: 'LPF24',
-  4: 'HPF12', 5: 'HPF24', 6: 'BPF6', 7: 'BPF12',
-  8: 'BPF18', 9: 'BPF24', 10: 'BEF6', 11: 'BEF12',
-  12: 'BEF18', 13: 'Comb', 14: 'Thru'
-};
-const ANX_LFO_WAVES = ['Saw','Triangle','Square','S&H','Random'];
-const ANX_RESET_MODES = ['Off','Phase','Tune','Full'];
-const ANX_CONNECT = ['Thru','Amp','InsA','InsB'];
+
+// ESP-measured field definitions: key → [rel, bytes, encoding, raw min, raw max, ESP name]
+// encoding: ["l", scale, offset] raw = scale·v + offset | ["e", {raw: text}] | ["t", [[v, raw], ...]]
+const ESPF = {"ANX":{"random_pan_depth":[0,1,["l",1.0,-0.0],0,127,"Random Pan Depth"],"alternate_pan_depth":[2,1,["l",1.0,64.0],0,127,"Alternate Pan Depth"],"scaling_pan_depth":[4,1,["l",1.0,64.0],0,127,"Scaling Pan Depth"],"key_on_delay_time_length":[6,1,["l",1.0,-0.0],0,127,"Key On Delay Time Length"],"key_on_delay_tempo_sync_switch":[8,1,["e",{"0":"OFF","1":"ON"}],0,1,"Key On Delay Tempo Sync Switch"],"key_on_delay_note_length":[10,1,["e",{"5":"1/16","6":"1/8 Tri.","7":"1/16 Dot.","8":"1/8","9":"1/4 Tri.","10":"1/8 Dot.","11":"1/4","12":"1/2 Tri.","13":"1/4 Dot.","14":"1/2","15":"Whole Tri.","16":"1/2 Dot.","17":"1/4 x 4","18":"1/4 x 5","19":"1/4 x 6","20":"1/4 x 7","21":"1/4 x 8"}],5,21,"Key On Delay Note Length"],"unison":[12,1,["e",{"0":"Off","1":"2","2":"4"}],0,2,"Unison"],"unison_detune":[14,1,["l",1.0,-0.0],0,15,"Unison Detune"],"unison_spread":[16,1,["l",1.0,-0.0],0,15,"Unison Spread"],"osc_reset":[20,1,["e",{"0":"Off","1":"Phase","2":"Tune","3":"Full"}],0,3,"OSC Reset"],"voltage_drift":[22,1,["l",1.0,-0.0],0,127,"Voltage Drift"],"ageing":[24,1,["l",1.0,100.0],0,200,"Ageing"],"pitch_eg_attack_time":[26,1,["l",1.0,-0.0],0,255,"Pitch EG Attack Time"],"pitch_eg_decay_time":[28,1,["l",1.0,-0.0],0,255,"Pitch EG Decay Time"],"pitch_eg_sustain_level":[30,2,["l",1.0,0.0],0,511,"Pitch EG Sustain Level"],"pitch_eg_release_time":[32,1,["l",1.0,-0.0],0,255,"Pitch EG Release Time"],"peg_time_vel_sensitivity":[34,2,["l",1.0,256.0],1,511,"PEG Time Vel Sensitivity"],"pitch_lfo_wave":[36,1,["e",{"0":"Saw","1":"Square","2":"Triangle","3":"Sine","4":"Random"}],0,4,"Pitch LFO Wave"],"pitch_lfo_speed":[38,2,["l",1.0,0.0],0,415,"Pitch LFO Speed"],"pitch_lfo_key_on_reset":[40,1,["e",{"0":"OFF","1":"ON"}],0,1,"Pitch LFO Key On Reset"],"pitch_lfo_phase":[42,1,["l",0.0447,-0.0397],0,15,"Pitch LFO Phase"],"pitch_lfo_delay_time":[44,1,["l",1.0,-0.0],0,127,"Pitch LFO Delay Time"],"pitch_lfo_fade_in_time":[46,1,["l",1.0,-0.0],0,214,"Pitch LFO Fade In Time"],"noise_generator_tone":[48,1,["l",1.0,-0.0],0,127,"Noise Generator Tone"],"noise_generator_out_select":[50,1,["e",{"0":"Filter","1":"Amp"}],0,1,"Noise Generator Out Select"],"noise_out_level":[52,2,["l",1.0,0.0],0,511,"Noise Out Level"],"noise_level_vel_sensitivity":[54,2,["l",1.0,256.0],1,511,"Noise Level Vel Sensitivity"],"feg_attack_time":[56,1,["l",1.0,-0.0],0,255,"FEG Attack Time"],"feg_decay_time":[58,1,["l",1.0,-0.0],0,255,"FEG Decay Time"],"feg_sustain_level":[60,2,["l",1.0,0.0],0,511,"FEG Sustain Level"],"feg_release_time":[62,1,["l",1.0,-0.0],0,255,"FEG Release Time"],"feg_time_vel_sensitivity":[64,2,["l",1.0,256.0],1,511,"FEG Time Vel Sensitivity"],"filter_lfo_wave":[66,1,["e",{"0":"Saw","1":"Square","2":"Triangle","3":"Sine","4":"Random"}],0,4,"Filter LFO Wave"],"filter_lfo_speed":[68,2,["l",1.0,0.0],0,415,"Filter LFO Speed"],"filter_lfo_key_on_reset":[70,1,["e",{"0":"OFF","1":"ON"}],0,1,"Filter LFO Key On Reset"],"filter_lfo_phase":[72,1,["l",0.0447,-0.0397],0,15,"Filter LFO Phase"],"filter_lfo_delay_time":[74,1,["l",1.0,-0.0],0,127,"Filter LFO Delay Time"],"filter_lfo_fade_in_time":[76,1,["l",1.0,-0.0],0,214,"Filter LFO Fade In Time"],"amplitude_level":[78,2,["l",1.0,0.0],0,511,"Amplitude Level"],"amp_level_vel_sensitivity":[80,2,["l",1.0,256.0],1,511,"Amp Level Vel Sensitivity"],"amplitude_level_lfo_depth":[82,1,["l",1.0,128.0],1,255,"Amplitude Level LFO Depth"],"amplitude_level_key_follow":[84,1,["l",1.0,-0.0],0,127,"Amplitude Level Key Follow"],"amplitude_saturator_drive":[86,1,["l",1.3333,0.0],0,80,"Amplitude Saturator Drive"],"amplitude_eg_attack_time":[88,1,["l",1.0,-0.0],0,255,"Amplitude EG Attack Time"],"amplitude_eg_decay_time":[90,1,["l",1.0,-0.0],0,255,"Amplitude EG Decay Time"],"amplitude_eg_sustain_level":[92,2,["l",1.0,0.0],0,511,"Amplitude EG Sustain Level"],"amplitude_eg_release_time":[94,1,["l",1.0,-0.0],0,255,"Amplitude EG Release Time"],"aeg_time_vel_sensitivity":[96,2,["l",1.0,256.0],1,511,"AEG Time Vel Sensitivity"],"amplitude_lfo_wave":[98,1,["e",{"0":"Saw","1":"Square","2":"Triangle","3":"Sine","4":"Random"}],0,4,"Amplitude LFO Wave"],"amplitude_lfo_speed":[100,2,["l",1.0,0.0],0,415,"Amplitude LFO Speed"],"amplitude_lfo_key_on_reset":[102,1,["e",{"0":"OFF","1":"ON"}],0,1,"Amplitude LFO Key On Reset"],"amplitude_lfo_phase":[104,1,["l",0.0447,-0.0397],0,15,"Amplitude LFO Phase"],"amplitude_lfo_delay_time":[106,1,["l",1.0,-0.0],0,127,"Amplitude LFO Delay Time"],"amplitude_lfo_fade_in_time":[108,1,["l",1.0,-0.0],0,214,"Amplitude LFO Fade In Time"],"modifier_wave_folder":[651,1,["l",1.0,-0.0],0,255,"Modifier Wave Folder"],"wave_folder_vel_sensitivity":[653,2,["l",1.0,256.0],1,511,"Wave Folder Vel Sensitivity"],"wave_folder_eg_depth":[655,1,["l",1.0,128.0],1,255,"Wave Folder EG Depth"],"wave_folder_lfo_depth":[657,1,["l",1.0,128.0],1,255,"Wave Folder LFO Depth"],"wave_folder_texture":[659,1,["l",1.0,-0.0],0,255,"Wave Folder Texture"],"modifier_wave_folder_type":[661,1,["e",{"0":"Soft","1":"Hard"}],0,1,"Modifier Wave Folder Type"],"modifier_eg_attack_time":[663,1,["l",1.0,-0.0],0,255,"Modifier EG Attack Time"],"modifier_eg_decay_time":[665,1,["l",1.0,-0.0],0,255,"Modifier EG Decay Time"],"modifier_eg_sustain_level":[667,2,["l",1.0,0.0],0,511,"Modifier EG Sustain Level"],"modifier_eg_release_time":[669,1,["l",1.0,-0.0],0,255,"Modifier EG Release Time"],"mod_eg_time_vel_sensitivity":[671,2,["l",1.0,256.0],1,511,"Mod EG Time Vel Sensitivity"],"modifier_lfo_wave":[673,1,["e",{"0":"Saw","1":"Square","2":"Triangle","3":"Sine","4":"Random"}],0,4,"Modifier LFO Wave"],"modifier_lfo_speed":[675,2,["l",1.0,0.0],0,415,"Modifier LFO Speed"],"modifier_lfo_key_on_reset":[677,1,["e",{"0":"OFF","1":"ON"}],0,1,"Modifier LFO Key On Reset"],"modifier_lfo_phase":[679,1,["l",0.0447,-0.0397],0,15,"Modifier LFO Phase"],"modifier_lfo_delay_time":[681,1,["l",1.0,-0.0],0,127,"Modifier LFO Delay Time"],"modifier_lfo_fade_in_time":[683,1,["l",1.0,-0.0],0,214,"Modifier LFO Fade In Time"]},"ANX_OSC":{"oscillator_wave":[0,1,["e",{"0":"Saw1","1":"Saw2","2":"Square","3":"Triangle","4":"Sine"}],0,4,"Oscillator Wave"],"oscillator_octave":[2,1,["e",{"0":"64'","1":"32'","2":"16'","3":"8'","4":"4'","5":"2'","6":"1'"}],0,6,"Oscillator Octave"],"oscillator_pitch":[4,2,["t",[[-1200.0,0],[-635.0,63],[-368.0,126],[-242.0,189],[-158.0,252],[-95.0,315],[-32.0,378],[-6.3,441],[0.0,504],[6.3,567],[32.0,630],[95.0,693],[158.0,756],[242.0,819],[368.0,882],[635.0,945],[1200.0,1008]]],0,1008,"Oscillator Pitch"],"oscillator_pitch_eg_depth":[6,2,["t",[[-4800.0,0],[-3250.0,31],[-1700.0,62],[-990.0,93],[-680.0,124],[-380.0,154],[-185.0,185],[-42.0,216],[0.0,247],[42.0,278],[185.0,309],[380.0,340],[680.0,370],[990.0,401],[1700.0,432],[3250.0,463],[4800.0,494]]],0,494,"Oscillator Pitch EG Depth"],"peg_depth_vel_sensitivity":[8,2,["l",1.0,256.0],1,511,"PEG Depth / Vel Sensitivity"],"oscillator_pitch_lfo_depth":[10,2,["t",[[-4800.0,0],[-3250.0,31],[-1700.0,62],[-990.0,93],[-680.0,124],[-380.0,154],[-185.0,185],[-42.0,216],[0.0,247],[42.0,278],[185.0,309],[380.0,340],[680.0,370],[990.0,401],[1700.0,432],[3250.0,463],[4800.0,494]]],0,494,"Oscillator Pitch LFO Depth"],"oscillator_self_sync_pitch":[12,1,["l",0.04,0.0],0,192,"Oscillator Self Sync Pitch"],"sync_pitch_vel_sensitivity":[14,2,["l",1.0,256.0],1,511,"Sync Pitch Vel Sensitivity"],"osc_self_sync_eg_depth":[16,2,["l",0.04,256.0],64,448,"Osc Self Sync EG Depth"],"osc_self_sync_lfo_depth":[18,2,["l",0.04,256.0],64,448,"Osc Self Sync LFO Depth"],"oscillator_pulse_width":[20,1,["t",[[1.0,0],[7.1,16],[13.3,32],[19.4,48],[25.5,64],[31.6,80],[37.8,96],[43.9,112],[50.0,128],[55.7,143],[61.9,159],[68.0,175],[74.1,191],[80.2,207],[86.4,223],[92.5,239],[99.0,255]]],0,255,"Oscillator Pulse Width"],"pulse_width_vel_sensitivity":[22,2,["l",1.0,256.0],1,511,"Pulse Width Vel Sensitivity"],"osc_pulse_width_eg_depth":[24,1,["l",1.0,128.0],1,255,"Osc Pulse Width EG Depth"],"osc_pulse_width_lfo_depth":[26,1,["l",1.0,128.0],1,255,"Osc Pulse Width LFO Depth"],"oscillator_wave_shaper":[28,1,["l",1.0,-0.0],0,255,"Oscillator Wave Shaper"],"wave_shaper_vel_sensitivity":[30,2,["l",1.0,256.0],1,511,"Wave Shaper Vel Sensitivity"],"osc_wave_shaper_eg_depth":[32,1,["l",1.0,128.0],1,255,"Osc Wave Shaper EG Depth"],"osc_wave_shaper_lfo_depth":[34,1,["l",1.0,128.0],1,255,"Osc Wave Shaper LFO Depth"],"oscillator_fm_level":[36,1,["l",1.0,-0.0],0,255,"Oscillator FM Level"],"osc_fm_level_vel_sensitivity":[38,2,["l",1.0,256.0],1,511,"Osc FM Level Vel Sensitivity"],"oscillator_ring_level":[40,1,["l",1.0,-0.0],0,255,"Oscillator Ring Level"],"ring_level_vel_sensitivity":[42,2,["l",1.0,256.0],1,511,"Ring Level Vel Sensitivity"],"oscillator_out_select":[44,1,["e",{"0":"Filter","1":"Amp"}],0,1,"Oscillator Out Select"],"oscillator_out_invert_enable":[46,1,["e",{"0":"OFF","1":"ON"}],0,1,"Oscillator Out Invert Enable"],"oscillator_out_level":[48,2,["l",1.0,0.0],0,511,"Oscillator Out Level"],"osc_out_level_vel_sensitivity":[50,2,["l",1.0,256.0],1,511,"Osc Out Level Vel Sensitivity"],"oscillator_eg_attack_time":[52,1,["l",1.0,-0.0],0,255,"Oscillator EG Attack Time"],"oscillator_eg_decay_time":[54,1,["l",1.0,-0.0],0,255,"Oscillator EG Decay Time"],"oscillator_eg_sustain_level":[56,2,["l",1.0,0.0],0,511,"Oscillator EG Sustain Level"],"oscillator_eg_release_time":[58,1,["l",1.0,-0.0],0,255,"Oscillator EG Release Time"],"oscillator_lfo_wave":[60,1,["e",{"0":"Saw","1":"Square","2":"Triangle","3":"Sine","4":"Random"}],0,4,"Oscillator LFO Wave"],"oscillator_lfo_speed":[62,2,["l",1.0,0.0],0,415,"Oscillator LFO Speed"],"oscillator_lfo_key_on_reset":[64,1,["e",{"0":"OFF","1":"ON"}],0,1,"Oscillator LFO Key On Reset"],"oscillator_lfo_phase":[66,1,["l",0.0447,-0.0397],0,15,"Oscillator LFO Phase"],"oscillator_lfo_delay_time":[68,1,["l",1.0,-0.0],0,127,"Oscillator LFO Delay Time"],"oscillator_lfo_fade_in_time":[70,1,["l",1.0,-0.0],0,214,"Oscillator LFO Fade In Time"]},"ANX_FILTER":{"filter_type":[0,1,["e",{"0":"Thru","1":"LPF24","2":"LPF18","3":"LPF12","4":"LPF6","5":"HPF24","6":"HPF18","7":"HPF12","8":"HPF6","9":"BPF12","10":"BPF6"}],0,10,"Filter Type"],"filter_cutoff":[2,2,["l",1.0,-0.0],0,1023,"Filter Cutoff"],"filter_cutoff_vel_sensitivity":[4,2,["l",1.0,256.0],1,511,"Filter Cutoff Vel Sensitivity"],"filter_cutoff_eg_depth":[6,2,["l",0.02,256.0],64,448,"Filter Cutoff EG Depth"],"feg_depth_vel_sensitivity":[8,2,["l",1.0,256.0],1,511,"FEG Depth Vel Sensitivity"],"filter_cutoff_lfo_depth":[10,2,["l",0.02,256.0],64,448,"Filter Cutoff LFO Depth"],"filter_cutoff_key_follow":[12,1,["e",{"0":"Off","1":"1/3oct","2":"1/2oct","3":"2/3oct","4":"1oct","5":"2oct"}],0,5,"Filter Cutoff Key Follow"],"filter_resonance":[14,1,["l",1.0,-0.0],0,255,"Filter Resonance"],"resonance_vel_sensitivity":[16,2,["l",1.0,256.0],1,511,"Resonance Vel Sensitivity"],"filter_saturator_drive":[18,1,["l",1.3333,0.0],0,80,"Filter Saturator Drive"],"drive_vel_sensitivity":[20,2,["l",1.0,256.0],1,511,"Drive Vel Sensitivity"],"filter_out_level":[22,1,["l",2.6667,64.0],32,96,"Filter Out Level"]},"FMX":{"random_pan_depth":[0,1,["l",1.0,-0.0],0,127,"Random Pan Depth"],"alternate_pan_depth":[2,1,["l",1.0,64.0],0,127,"Alternate Pan Depth"],"scaling_pan_depth":[4,1,["l",1.0,64.0],0,127,"Scaling Pan Depth"],"key_on_delay_time_length":[6,1,["l",1.0,-0.0],0,127,"Key On Delay Time Length"],"key_on_delay_tempo_sync_switch":[8,1,["e",{"0":"OFF","1":"ON"}],0,1,"Key On Delay Tempo Sync Switch"],"key_on_delay_note_length":[10,1,["e",{"5":"1/16","6":"1/8 Tri.","7":"1/16 Dot.","8":"1/8","9":"1/4 Tri.","10":"1/8 Dot.","11":"1/4","12":"1/2 Tri.","13":"1/4 Dot.","14":"1/2","15":"Whole Tri.","16":"1/2 Dot.","17":"1/4 x 4","18":"1/4 x 5","19":"1/4 x 6","20":"1/4 x 7","21":"1/4 x 8"}],5,21,"Key On Delay Note Length"],"pitch_velocity_sensitivity":[12,1,["l",1.0,64.0],0,127,"Pitch Velocity Sensitivity"],"random_pitch_depth":[14,1,["l",1.0,-0.0],0,127,"Random Pitch Depth"],"pitch_key_follow_sensitivity":[16,1,["t",[[-200.0,0],[-192.0,8],[-160.0,16],[-120.0,24],[-100.0,32],[-80.0,40],[-40.0,48],[-8.0,56],[0.0,64],[7.0,71],[35.0,79],[75.0,87],[99.0,95],[115.0,103],[155.0,111],[192.0,119],[200.0,127]]],0,127,"Pitch Key Follow Sensitivity"],"pitch_key_follow_sensitivity_center_note":[18,1,["e",{"0":"C -2","8":"G#-2","16":"E -1","24":"C  0","32":"G# 0","40":"E  1","48":"C  2","56":"G# 2","64":"E  3","71":"B  3","79":"G  4","87":"D# 5","95":"B  5","103":"G  6","111":"D# 7","119":"B  7","127":"G  8"}],0,127,"Pitch Key Follow Sensitivity Center Note"],"peg_initial_level":[20,1,["l",1.0,50.0],0,100,"PEG Initial Level"],"peg_attack_level":[22,1,["l",1.0,50.0],0,100,"PEG Attack Level"],"peg_decay_1_level":[24,1,["l",1.0,50.0],0,100,"PEG Decay 1 Level"],"peg_decay_2_level":[26,1,["l",1.0,50.0],0,100,"PEG Decay 2 Level"],"peg_release_level":[28,1,["l",1.0,50.0],0,100,"PEG Release Level"],"peg_attack_time":[30,1,["l",1.0,-0.0],0,99,"PEG Attack Time"],"peg_decay_1_time":[32,1,["l",1.0,-0.0],0,99,"PEG Decay 1 Time"],"peg_decay_2_time":[34,1,["l",1.0,-0.0],0,99,"PEG Decay 2 Time"],"peg_release_time":[36,1,["l",1.0,-0.0],0,99,"PEG Release Time"],"peg_depth_vel_sensitivity":[38,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"PEG Depth Vel Sensitivity"],"peg_depth":[40,1,["e",{"0":"8 oct","1":"2 oct","2":"1 oct","3":"0.5 oct"}],0,3,"PEG Depth"],"peg_time_key_follow":[42,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"PEG Time Key Follow"],"2nd_lfo_wave":[44,1,["e",{"0":"Triangle","1":"Saw Down","2":"Saw Up","3":"Square","4":"Sine","5":"S/H"}],0,5,"2nd LFO Wave"],"2nd_lfo_speed":[46,1,["l",1.0,-0.0],0,99,"2nd LFO Speed"],"2nd_lfo_phase":[48,1,["e",{"0":"0°","1":"90°","2":"180°","3":"270°"}],0,3,"2nd LFO Phase"],"2nd_lfo_delay_time":[50,1,["l",1.0,-0.0],0,99,"2nd LFO Delay Time"],"2nd_lfo_key_on_reset":[52,1,["e",{"0":"OFF","1":"ON"}],0,1,"2nd LFO Key On Reset"],"2nd_lfo_pitch_mod_depth":[54,1,["l",1.0,-0.0],0,99,"2nd LFO Pitch Mod Depth"],"2nd_lfo_amp_mod_depth":[56,1,["l",1.0,-0.0],0,99,"2nd LFO Amp Mod Depth"],"2nd_lfo_filter_mod_depth":[58,1,["l",1.0,-0.0],0,99,"2nd LFO Filter Mod Depth"],"algorithm_number":[60,1,["l",1.0,-1.0],0,87,"Algorithm Number"],"feedback_level":[62,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"Feedback Level"],"lfo_speed_range":[64,1,["e",{"0":"Normal","1":"Extended"}],0,1,"LFO Speed Range"],"lfo_extended_speed":[66,2,["l",1.0,0.0],0,415,"LFO Extended Speed"],"fm_depth":[68,1,["l",1.0,128.0],29,227,"FM Depth"],"fm_harmonics":[70,1,["l",1.0,128.0],29,227,"FM Harmonics"],"fm_attack":[72,1,["l",1.0,128.0],29,227,"FM Attack"],"fm_decay":[74,1,["l",1.0,128.0],29,227,"FM Decay"],"fm_sustain":[76,1,["l",1.0,128.0],29,227,"FM Sustain"],"fm_release":[78,1,["l",1.0,128.0],29,227,"FM Release"],"fm_texture":[80,1,["l",1.0,128.0],29,227,"FM Texture"],"filter_type":[86,1,["e",{"0":"LPF24D","1":"LPF24A","2":"LPF18","3":"LPF18s","4":"LPF12+HPF12","5":"LPF6+HPF12","6":"HPF24D","7":"HPF12","8":"BPF12D","10":"BPFw","11":"BPF6","12":"BEF12","13":"BEF6","14":"DualLPF","15":"DualHPF","16":"DualBPF","17":"DualBEF","19":"LPF12+BPF6","21":"Thru"}],0,21,"Filter Type"],"filter_cutoff_frequency":[88,2,["l",1.0,-0.0],0,1023,"Filter Cutoff Frequency"],"filter_cutoff_vel_sensitivity":[90,1,["l",1.0,64.0],0,127,"Filter Cutoff Vel Sensitivity"],"filter_resonance_width":[92,1,["l",1.0,-0.0],0,127,"Filter Resonance/Width"],"resonance_vel_sensitivity":[94,1,["l",1.0,64.0],0,127,"Resonance Vel Sensitivity"],"hpf_cutoff_frequency":[96,2,["l",1.0,-0.0],0,1023,"HPF Cutoff Frequency"],"distance":[98,1,["l",1.0,128.0],0,255,"Distance"],"filter_gain":[100,1,["l",1.0,-0.0],0,255,"Filter Gain"],"feg_hold_time":[102,1,["l",1.0,-0.0],0,127,"FEG Hold Time"],"feg_attack_time":[104,1,["l",1.0,-0.0],0,127,"FEG Attack Time"],"feg_decay_1_time":[106,1,["l",1.0,-0.0],0,127,"FEG Decay 1 Time"],"feg_decay_2_time":[108,1,["l",1.0,-0.0],0,127,"FEG Decay 2 Time"],"feg_release_time":[110,1,["l",1.0,-0.0],0,127,"FEG Release Time"],"feg_hold_level":[112,1,["l",1.0,128.0],0,255,"FEG Hold Level"],"feg_attack_level":[114,1,["l",1.0,128.0],0,255,"FEG Attack Level"],"feg_decay_1_level":[116,1,["l",1.0,128.0],0,255,"FEG Decay 1 Level"],"feg_decay_2_level":[118,1,["l",1.0,128.0],0,255,"FEG Decay 2 Level"],"feg_release_level":[120,1,["l",1.0,128.0],0,255,"FEG Release Level"],"feg_depth":[122,1,["l",1.0,64.0],0,127,"FEG Depth"],"feg_time_velocity_sensitivity_segment":[124,1,["e",{"0":"Attack","1":"Atk+Dcy","2":"Decay","3":"Atk+Rls","4":"All"}],0,4,"FEG Time Velocity Sensitivity Segment"],"feg_time_vel_sensitivity":[126,1,["l",1.0,64.0],0,127,"FEG Time Vel Sensitivity"],"feg_depth_vel_sensitivity":[128,1,["l",1.0,64.0],0,127,"FEG Depth Vel Sensitivity"],"feg_depth_vel_curve":[130,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4"}],0,4,"FEG Depth / Vel Curve"],"feg_time_key_follow":[132,1,["l",1.0,64.0],0,127,"FEG Time Key Follow"],"feg_time_key_follow_sensitivity_center_note":[134,1,["e",{"0":"C -2","8":"G#-2","16":"E -1","24":"C  0","32":"G# 0","40":"E  1","48":"C  2","56":"G# 2","64":"E  3","71":"B  3","79":"G  4","87":"D# 5","95":"B  5","103":"G  6","111":"D# 7","119":"B  7","127":"G  8"}],0,127,"FEG Time Key Follow Sensitivity Center Note"],"filter_cutoff_key_follow":[136,1,["t",[[-200.0,0],[-175.0,8],[-150.0,16],[-125.0,24],[-100.0,32],[-75.0,40],[-50.0,48],[-25.0,56],[0.0,64],[22.0,71],[47.0,79],[72.0,87],[97.0,95],[122.0,103],[147.0,111],[172.0,119],[200.0,127]]],0,127,"Filter Cutoff Key Follow"],"hpf_cutoff_key_follow":[154,1,["t",[[-200.0,0],[-175.0,8],[-150.0,16],[-125.0,24],[-100.0,32],[-75.0,40],[-50.0,48],[-25.0,56],[0.0,64],[22.0,71],[47.0,79],[72.0,87],[97.0,95],[122.0,103],[147.0,111],[172.0,119],[200.0,127]]],0,127,"HPF Cutoff Key Follow"]},"FMX_OP":{"oscillator_key_on_reset":[0,1,["e",{"0":"OFF","1":"ON"}],0,1,"Oscillator Key On Reset"],"oscillator_frequency_mode":[2,1,["e",{"0":"Ratio","1":"Fixed"}],0,1,"Oscillator Frequency Mode"],"detune":[8,1,["l",1.0,15.0],0,30,"Detune"],"pitch_key_follow_sensitivity":[10,1,["l",1.0,-0.0],0,99,"Pitch Key Follow Sensitivity"],"pitch_velocity_sensitivity":[12,1,["l",1.0,7.0],0,14,"Pitch Velocity Sensitivity"],"spectral_form":[14,1,["e",{"0":"Sine","1":"All 1","2":"All 2","3":"Odd 1","4":"Odd 2","5":"Res 1","6":"Res 2"}],0,6,"Spectral Form"],"spectral_skirt":[16,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"Spectral Skirt"],"spectral_resonance":[18,1,["l",1.0,-0.0],0,99,"Spectral Resonance"],"peg_initial_level":[20,1,["l",1.0,50.0],0,100,"PEG Initial Level"],"peg_attack_level":[22,1,["l",1.0,50.0],0,100,"PEG Attack Level"],"peg_attack_time":[24,1,["l",1.0,-0.0],0,99,"PEG Attack Time"],"peg_decay_time":[26,1,["l",1.0,-0.0],0,99,"PEG Decay Time"],"aeg_attack_level":[28,1,["l",1.0,-0.0],0,99,"AEG Attack Level"],"aeg_decay_1_level":[30,1,["l",1.0,-0.0],0,99,"AEG Decay 1 Level"],"aeg_decay_2_level":[32,1,["l",1.0,-0.0],0,99,"AEG Decay 2 Level"],"aeg_release_hold_level":[34,1,["l",1.0,-0.0],0,99,"AEG Release(Hold) Level"],"aeg_attack_time":[36,1,["l",1.0,-0.0],0,99,"AEG Attack Time"],"aeg_decay_1_time":[38,1,["l",1.0,-0.0],0,99,"AEG Decay 1 Time"],"aeg_decay_2_time":[40,1,["l",1.0,-0.0],0,99,"AEG Decay 2 Time"],"aeg_release_time":[42,1,["l",1.0,-0.0],0,99,"AEG Release Time"],"aeg_hold_time":[44,1,["l",1.0,-0.0],0,99,"AEG Hold Time"],"aeg_time_key_follow":[46,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"AEG Time Key Follow"],"operator_level":[48,1,["l",1.0,-0.0],0,99,"Operator Level"],"level_scaling_break_point":[50,1,["e",{"0":"A -1","6":"D# 0","12":"A  0","19":"E  1","25":"A# 1","31":"E  2","37":"A# 2","43":"E  3","50":"B  3","56":"F  4","62":"B  4","68":"F  5","74":"B  5","80":"F  6","87":"C  7","93":"F# 7","99":"C  8"}],0,99,"Level Scaling Break Point"],"level_scaling_low_depth":[52,1,["l",1.0,-0.0],0,99,"Level Scaling Low Depth"],"level_scaling_high_depth":[54,1,["l",1.0,-0.0],0,99,"Level Scaling High Depth"],"level_scaling_low_curve":[56,1,["e",{"0":"-Linear","1":"-Exp","2":"+Exp","3":"+Linear"}],0,3,"Level Scaling Low Curve"],"level_scaling_high_curve":[58,1,["e",{"0":"-Linear","1":"-Exp","2":"+Exp","3":"+Linear"}],0,3,"Level Scaling High Curve"],"level_velocity_sensitivity":[60,1,["l",1.0,7.0],0,14,"Level Velocity Sensitivity"],"pitch_mod_depth_offset":[62,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"Pitch Mod Depth Offset"],"amp_mod_depth_offset":[64,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"Amp Mod Depth Offset"],"pitch_controller_sensitivity":[66,1,["l",1.0,7.0],0,14,"Pitch Controller Sensitivity"],"level_controller_sensitivity":[68,1,["l",1.0,7.0],0,14,"Level Controller Sensitivity"]},"PART_COMMON":{"part_mode":[30,1,["e",{"0":"Internal","1":"External"}],0,1,"Part Mode"],"keyboard_control_switch":[31,1,["e",{"0":"OFF","1":"ON"}],0,1,"Keyboard Control Switch"],"mute_switch":[32,1,["e",{"0":"OFF","1":"ON"}],0,1,"Mute Switch"],"insertion_fx_a_switch":[33,1,["e",{"0":"OFF","1":"ON"}],0,1,"Insertion FX A Switch"],"insertion_fx_b_switch":[34,1,["e",{"0":"OFF","1":"ON"}],0,1,"Insertion FX B Switch"],"element_pan_switch":[35,1,["e",{"0":"OFF","1":"ON"}],0,1,"Element Pan Switch"],"motion_seq_part_switch":[36,1,["e",{"0":"OFF","1":"ON"}],0,1,"Motion Seq Part Switch"],"key_assign_mode":[37,1,["e",{"0":"Single","1":"Multi"}],0,1,"Key Assign Mode"],"lfo_tempo_sync":[69,1,["e",{"0":"OFF","1":"ON"}],0,1,"LFO Tempo Sync"],"lfo_loop_switch":[70,1,["e",{"0":"Loop on","1":"Loop off"}],0,1,"LFO Loop Switch"],"volume":[130,1,["l",1.0,-0.0],0,127,"Volume"],"pan":[132,1,["l",1.0,64.0],1,127,"Pan"],"reverb_send":[134,1,["l",1.0,-0.0],0,127,"Reverb Send"],"variation_send":[136,1,["l",1.0,-0.0],0,127,"Variation Send"],"dry_level":[138,1,["l",1.0,-0.0],0,127,"Dry Level"],"envelope_follower_gain":[140,1,["l",2.0,64.0],16,112,"Envelope Follower Gain"],"envelope_follower_attack":[142,1,["t",[[1.0,0],[2.0,1],[3.0,2],[4.0,3],[5.0,4],[6.0,5],[7.0,6],[8.0,7],[9.0,8],[10.0,9],[12.0,10],[14.0,11],[16.0,12],[18.0,13],[20.0,14],[23.0,15],[26.0,16],[30.0,17],[35.0,18],[40.0,19]]],0,19,"Envelope Follower Attack"],"envelope_follower_release":[144,1,["t",[[10.0,0],[15.0,1],[25.0,2],[35.0,3],[45.0,4],[55.0,5],[65.0,6],[75.0,7],[85.0,8],[100.0,9],[115.0,10],[140.0,11],[170.0,12],[230.0,13],[340.0,14],[680.0,15]]],0,15,"Envelope Follower Release"],"aeg_attack_time":[148,1,["l",1.0,64.0],0,127,"AEG Attack Time"],"aeg_decay_time":[150,1,["l",1.0,64.0],0,127,"AEG Decay Time"],"aeg_sustain_level":[152,1,["l",1.0,64.0],0,127,"AEG Sustain Level"],"aeg_release_time":[154,1,["l",1.0,64.0],0,127,"AEG Release Time"],"feg_attack_time":[156,1,["l",1.0,64.0],0,127,"FEG Attack Time"],"feg_decay_time":[158,1,["l",1.0,64.0],0,127,"FEG Decay Time"],"feg_sustain_level":[160,1,["l",1.0,64.0],0,127,"FEG Sustain Level"],"feg_release_time":[162,1,["l",1.0,64.0],0,127,"FEG Release Time"],"feg_depth":[164,1,["l",1.0,64.0],0,127,"FEG Depth"],"filter_cutoff_frequency":[166,1,["l",1.0,64.0],0,127,"Filter Cutoff Frequency"],"filter_resonance_width":[168,1,["l",1.0,64.0],0,127,"Filter Resonance/Width"],"assignable_knob_1_value":[170,2,["l",1.0,-0.0],0,1023,"Assignable Knob 1 Value"],"assignable_knob_2_value":[172,2,["l",1.0,-0.0],0,1023,"Assignable Knob 2 Value"],"assignable_knob_3_value":[174,2,["l",1.0,-0.0],0,1023,"Assignable Knob 3 Value"],"assignable_knob_4_value":[176,2,["l",1.0,-0.0],0,1023,"Assignable Knob 4 Value"],"assignable_knob_5_value":[178,2,["l",1.0,-0.0],0,1023,"Assignable Knob 5 Value"],"assignable_knob_6_value":[180,2,["l",1.0,-0.0],0,1023,"Assignable Knob 6 Value"],"assignable_knob_7_value":[182,2,["l",1.0,-0.0],0,1023,"Assignable Knob 7 Value"],"assignable_knob_8_value":[184,2,["l",1.0,-0.0],0,1023,"Assignable Knob 8 Value"],"motion_seq_amplitude":[188,1,["l",1.0,128.0],1,255,"Motion Seq Amplitude"],"motion_seq_pulse_shape":[190,1,["l",0.5,64.0],14,114,"Motion Seq Pulse Shape"],"motion_seq_smooth":[192,1,["l",1.0,128.0],1,255,"Motion Seq Smooth"],"motion_seq_random":[194,1,["l",1.0,-0.0],0,127,"Motion Seq Random"],"detune":[216,1,["l",10.0,128.0],0,255,"Detune"],"note_shift":[218,1,["l",1.0,64.0],16,112,"Note Shift"],"legato_slope":[230,1,["e",{"0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7"}],0,7,"Legato Slope"],"ins_to_reverb_send_level":[234,1,["l",1.0,-0.0],0,127,"Ins to Reverb Send Level"],"ins_to_variation_send_level":[236,1,["l",1.0,-0.0],0,127,"Ins to Variation Send Level"],"3_band_eq_low_frequency":[238,1,["t",[[50.1,46],[62.5,54],[81.8,63],[101.1,72],[126.8,80],[161.1,88],[199.6,97],[257.0,106],[325.6,114],[394.1,122],[503.8,131],[658.0,140],[795.1,148],[987.0,156],[1300.0,165],[1600.0,174],[2000.0,182]]],46,182,"3-band EQ Low Frequency"],"3_band_eq_low_gain":[240,1,["l",2.6667,64.0],32,96,"3-band EQ Low Gain"],"3_band_eq_mid_frequency":[242,1,["t",[[139.7,83],[182.5,93],[231.3,103],[317.0,113],[402.7,123],[520.9,132],[692.3,142],[863.6,152],[1190.0,162],[1540.0,172],[2000.0,182],[2690.0,192],[3300.0,201],[4470.0,211],[5840.0,221],[7400.0,231],[10100.0,241]]],83,241,"3-band EQ Mid Frequency"],"3_band_eq_mid_gain":[244,1,["l",2.6667,64.0],32,96,"3-band EQ Mid Gain"],"3_band_eq_mid_q":[246,1,["l",3.2218,-2.2502],0,31,"3-band EQ Mid Q"],"3_band_eq_high_frequency":[248,1,["t",[[503.8,131],[640.9,139],[778.0,147],[918.5,154],[1190.0,162],[1470.0,170],[1710.0,177],[2210.0,185],[2760.0,193],[3300.0,201],[4190.0,209],[5150.0,216],[6250.0,224],[7680.0,232],[9600.0,239],[11800.0,247],[14000.0,255]]],131,255,"3-band EQ High Frequency"],"3_band_eq_high_gain":[250,1,["l",2.6667,64.0],32,96,"3-band EQ High Gain"],"2_band_eq_1_type":[252,1,["e",{"0":"Thru","1":"LPF","2":"HPF","3":"Low Shelf","4":"Hi Shelf","5":"Peak/Dip"}],0,5,"2-band EQ 1 Type"],"2_band_eq_1_frequency":[254,1,["t",[[63.0,48],[90.0,60],[125.0,72],[183.0,85],[259.0,97],[365.0,109],[530.0,122],[750.0,134],[1060.0,146],[1500.0,158],[2120.0,170],[3070.0,183],[4340.0,195],[6130.0,207],[9000.0,220],[12500.0,232],[18000.0,244]]],48,244,"2-band EQ 1 Frequency"],"2_band_eq_1_gain":[256,1,["l",2.0,64.0],40,88,"2-band EQ 1 Gain"],"2_band_eq_1_q":[258,1,["l",10.0,0.0],1,120,"2-band EQ 1 Q"],"2_band_eq_2_type":[260,1,["e",{"0":"Thru","1":"LPF","2":"HPF","3":"Low Shelf","4":"Hi Shelf","5":"Peak/Dip"}],0,5,"2-band EQ 2 Type"],"2_band_eq_2_frequency":[262,1,["t",[[63.0,48],[90.0,60],[125.0,72],[183.0,85],[259.0,97],[365.0,109],[530.0,122],[750.0,134],[1060.0,146],[1500.0,158],[2120.0,170],[3070.0,183],[4340.0,195],[6130.0,207],[9000.0,220],[12500.0,232],[18000.0,244]]],48,244,"2-band EQ 2 Frequency"],"2_band_eq_2_gain":[264,1,["l",2.0,64.0],40,88,"2-band EQ 2 Gain"],"2_band_eq_2_q":[266,1,["l",10.0,0.0],1,120,"2-band EQ 2 Q"],"2_band_eq_output_level":[268,1,["l",2.0,64.0],40,88,"2-band EQ Output Level"],"insertion_a_side_chain_part":[270,1,["e",{"0":"Part 1","1":"Part 2","2":"Part 3","3":"Part 4","4":"Part 5","5":"Part 6","6":"Part 7","7":"Part 8","8":"Part 9","9":"Part 10","10":"Part 11","11":"Part 12","12":"Part 13","13":"Part 14","14":"Part 15","15":"Part 16","16":"A/D","17":"Master","127":"Off"}],0,127,"Insertion-A Side Chain Part"],"insertion_b_side_chain_part":[272,1,["e",{"0":"Part 1","1":"Part 2","2":"Part 3","3":"Part 4","4":"Part 5","5":"Part 6","6":"Part 7","7":"Part 8","8":"Part 9","9":"Part 10","10":"Part 11","11":"Part 12","12":"Part 13","13":"Part 14","14":"Part 15","15":"Part 16","16":"A/D","17":"Master","127":"Off"}],0,127,"Insertion-B Side Chain Part"],"lfo_phase":[498,1,["e",{"0":"0°","1":"90°","2":"120°","3":"180°","4":"240°","5":"270°"}],0,5,"LFO Phase"],"lfo_wave":[500,1,["e",{"0":"Triangle","1":"Triangle+","2":"Saw Up","3":"Saw Down","4":"Squ1/4","5":"Squ1/3","6":"Square","7":"Squ2/3","8":"Squ3/4","9":"Trapezoid","10":"S/H1","11":"S/H2","12":"User"}],0,12,"LFO Wave"],"lfo_speed":[502,1,["l",1.0,0.0],0,63,"LFO Speed"],"lfo_tempo_speed":[504,1,["e",{"5":"1/16","6":"1/8 Tri.","7":"1/16 Dot.","8":"1/8","9":"1/4 Tri.","10":"1/8 Dot.","11":"1/4","12":"1/2 Tri.","13":"1/4 Dot.","14":"1/2","15":"Whole Tri.","16":"1/2 Dot.","17":"1/4 x 4","18":"1/4 x 5","19":"1/4 x 6","20":"1/4 x 7","21":"1/4 x 8","22":"1/4 x 16","23":"1/4 x 32","24":"1/4 x 64"}],5,24,"LFO Tempo Speed"],"lfo_delay_time":[506,1,["l",1.0,-0.0],0,127,"LFO Delay Time"],"lfo_fade_in_time":[508,1,["l",1.0,-0.0],0,127,"LFO Fade In Time"],"lfo_hold_time":[510,1,["e",{"0":"0","8":"8","16":"16","24":"24","32":"32","40":"40","48":"48","56":"56","64":"64","71":"71","79":"79","87":"87","95":"95","103":"103","111":"111","119":"119","127":"Hold"}],0,127,"LFO Hold Time"],"lfo_fade_out_time":[512,1,["l",1.0,-0.0],0,127,"LFO Fade Out Time"],"lfo_key_on_reset":[514,1,["e",{"0":"Off","1":"Each-On","2":"1st-On"}],0,2,"LFO Key On Reset"],"lfo_random_speed_depth":[564,1,["l",1.0,-0.0],0,127,"LFO Random Speed Depth"],"l1_lane_speed":[2238,1,["l",1.0,-0.0],0,127,"L1 Lane Speed"],"l1_lane_unit_multiply":[2240,1,["e",{"0":"50%","1":"66%","2":"75%","3":"100%","4":"133%","5":"150%","6":"200%","7":"266%","8":"300%","9":"400%","10":"600%","11":"800%","12":"1200%","13":"1600%","14":"2400%","15":"3200%","16":"6400%","17":"Common","18":"Arp"}],0,18,"L1 Lane Unit Multiply"],"l1_lane_key_on_delay_time":[2248,1,["l",1.0,-0.0],0,127,"L1 Lane Key On Delay Time"],"l1_lane_key_on_delay_step":[2250,1,["l",1.0,-0.0],0,32,"L1 Lane Key On Delay Step"],"l1_lane_fade_in_time_length":[2252,1,["l",1.0,-0.0],0,127,"L1 Lane Fade In Time Length"],"l1_lane_fade_in_step_length":[2254,1,["l",1.0,-0.0],0,32,"L1 Lane Fade In Step Length"],"l1_s1_mseq_amplitude":[2264,1,["l",1.0,-0.0],0,127,"L1 S1 MSEQ Amplitude"],"l1_s1_mseq_smoothness":[2266,1,["l",1.0,-0.0],0,127,"L1 S1 MSEQ Smoothness"],"l1_s1_mseq_length":[2268,1,["l",1.0,-1.0],0,15,"L1 S1 MSEQ Length"],"l1_s1_motion_seq_grid":[2272,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S1 Motion Seq Grid"],"l1_s2_mseq_amplitude":[2370,1,["l",1.0,-0.0],0,127,"L1 S2 MSEQ Amplitude"],"l1_s2_mseq_smoothness":[2372,1,["l",1.0,-0.0],0,127,"L1 S2 MSEQ Smoothness"],"l1_s2_mseq_length":[2374,1,["l",1.0,-1.0],0,15,"L1 S2 MSEQ Length"],"l1_s2_motion_seq_grid":[2378,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S2 Motion Seq Grid"],"l1_s3_mseq_amplitude":[2476,1,["l",1.0,-0.0],0,127,"L1 S3 MSEQ Amplitude"],"l1_s3_mseq_smoothness":[2478,1,["l",1.0,-0.0],0,127,"L1 S3 MSEQ Smoothness"],"l1_s3_mseq_length":[2480,1,["l",1.0,-1.0],0,15,"L1 S3 MSEQ Length"],"l1_s3_motion_seq_grid":[2484,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S3 Motion Seq Grid"],"l1_s4_mseq_amplitude":[2582,1,["l",1.0,-0.0],0,127,"L1 S4 MSEQ Amplitude"],"l1_s4_mseq_smoothness":[2584,1,["l",1.0,-0.0],0,127,"L1 S4 MSEQ Smoothness"],"l1_s4_mseq_length":[2586,1,["l",1.0,-1.0],0,15,"L1 S4 MSEQ Length"],"l1_s4_motion_seq_grid":[2590,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S4 Motion Seq Grid"],"l1_s5_mseq_amplitude":[2688,1,["l",1.0,-0.0],0,127,"L1 S5 MSEQ Amplitude"],"l1_s5_mseq_smoothness":[2690,1,["l",1.0,-0.0],0,127,"L1 S5 MSEQ Smoothness"],"l1_s5_mseq_length":[2692,1,["l",1.0,-1.0],0,15,"L1 S5 MSEQ Length"],"l1_s5_motion_seq_grid":[2696,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S5 Motion Seq Grid"],"l1_s6_mseq_amplitude":[2794,1,["l",1.0,-0.0],0,127,"L1 S6 MSEQ Amplitude"],"l1_s6_mseq_smoothness":[2796,1,["l",1.0,-0.0],0,127,"L1 S6 MSEQ Smoothness"],"l1_s6_mseq_length":[2798,1,["l",1.0,-1.0],0,15,"L1 S6 MSEQ Length"],"l1_s6_motion_seq_grid":[2802,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S6 Motion Seq Grid"],"l1_s7_mseq_amplitude":[2900,1,["l",1.0,-0.0],0,127,"L1 S7 MSEQ Amplitude"],"l1_s7_mseq_smoothness":[2902,1,["l",1.0,-0.0],0,127,"L1 S7 MSEQ Smoothness"],"l1_s7_mseq_length":[2904,1,["l",1.0,-1.0],0,15,"L1 S7 MSEQ Length"],"l1_s7_motion_seq_grid":[2908,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S7 Motion Seq Grid"],"l1_s8_mseq_amplitude":[3006,1,["l",1.0,-0.0],0,127,"L1 S8 MSEQ Amplitude"],"l1_s8_mseq_smoothness":[3008,1,["l",1.0,-0.0],0,127,"L1 S8 MSEQ Smoothness"],"l1_s8_mseq_length":[3010,1,["l",1.0,-1.0],0,15,"L1 S8 MSEQ Length"],"l1_s8_motion_seq_grid":[3014,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L1 S8 Motion Seq Grid"],"l2_lane_speed":[3122,1,["l",1.0,-0.0],0,127,"L2 Lane Speed"],"l2_lane_unit_multiply":[3124,1,["e",{"0":"50%","1":"66%","2":"75%","3":"100%","4":"133%","5":"150%","6":"200%","7":"266%","8":"300%","9":"400%","10":"600%","11":"800%","12":"1200%","13":"1600%","14":"2400%","15":"3200%","16":"6400%","17":"Common","18":"Arp"}],0,18,"L2 Lane Unit Multiply"],"l2_lane_key_on_delay_time":[3132,1,["l",1.0,-0.0],0,127,"L2 Lane Key On Delay Time"],"l2_lane_key_on_delay_step":[3134,1,["l",1.0,-0.0],0,32,"L2 Lane Key On Delay Step"],"l2_lane_fade_in_time_length":[3136,1,["l",1.0,-0.0],0,127,"L2 Lane Fade In Time Length"],"l2_lane_fade_in_step_length":[3138,1,["l",1.0,-0.0],0,32,"L2 Lane Fade In Step Length"],"l2_s1_mseq_amplitude":[3148,1,["l",1.0,-0.0],0,127,"L2 S1 MSEQ Amplitude"],"l2_s1_mseq_smoothness":[3150,1,["l",1.0,-0.0],0,127,"L2 S1 MSEQ Smoothness"],"l2_s1_mseq_length":[3152,1,["l",1.0,-1.0],0,15,"L2 S1 MSEQ Length"],"l2_s1_motion_seq_grid":[3156,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S1 Motion Seq Grid"],"l2_s2_mseq_amplitude":[3254,1,["l",1.0,-0.0],0,127,"L2 S2 MSEQ Amplitude"],"l2_s2_mseq_smoothness":[3256,1,["l",1.0,-0.0],0,127,"L2 S2 MSEQ Smoothness"],"l2_s2_mseq_length":[3258,1,["l",1.0,-1.0],0,15,"L2 S2 MSEQ Length"],"l2_s2_motion_seq_grid":[3262,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S2 Motion Seq Grid"],"l2_s3_mseq_amplitude":[3360,1,["l",1.0,-0.0],0,127,"L2 S3 MSEQ Amplitude"],"l2_s3_mseq_smoothness":[3362,1,["l",1.0,-0.0],0,127,"L2 S3 MSEQ Smoothness"],"l2_s3_mseq_length":[3364,1,["l",1.0,-1.0],0,15,"L2 S3 MSEQ Length"],"l2_s3_motion_seq_grid":[3368,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S3 Motion Seq Grid"],"l2_s4_mseq_amplitude":[3466,1,["l",1.0,-0.0],0,127,"L2 S4 MSEQ Amplitude"],"l2_s4_mseq_smoothness":[3468,1,["l",1.0,-0.0],0,127,"L2 S4 MSEQ Smoothness"],"l2_s4_mseq_length":[3470,1,["l",1.0,-1.0],0,15,"L2 S4 MSEQ Length"],"l2_s4_motion_seq_grid":[3474,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S4 Motion Seq Grid"],"l2_s5_mseq_amplitude":[3572,1,["l",1.0,-0.0],0,127,"L2 S5 MSEQ Amplitude"],"l2_s5_mseq_smoothness":[3574,1,["l",1.0,-0.0],0,127,"L2 S5 MSEQ Smoothness"],"l2_s5_mseq_length":[3576,1,["l",1.0,-1.0],0,15,"L2 S5 MSEQ Length"],"l2_s5_motion_seq_grid":[3580,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S5 Motion Seq Grid"],"l2_s6_mseq_amplitude":[3678,1,["l",1.0,-0.0],0,127,"L2 S6 MSEQ Amplitude"],"l2_s6_mseq_smoothness":[3680,1,["l",1.0,-0.0],0,127,"L2 S6 MSEQ Smoothness"],"l2_s6_mseq_length":[3682,1,["l",1.0,-1.0],0,15,"L2 S6 MSEQ Length"],"l2_s6_motion_seq_grid":[3686,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S6 Motion Seq Grid"],"l2_s7_mseq_amplitude":[3784,1,["l",1.0,-0.0],0,127,"L2 S7 MSEQ Amplitude"],"l2_s7_mseq_smoothness":[3786,1,["l",1.0,-0.0],0,127,"L2 S7 MSEQ Smoothness"],"l2_s7_mseq_length":[3788,1,["l",1.0,-1.0],0,15,"L2 S7 MSEQ Length"],"l2_s7_motion_seq_grid":[3792,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S7 Motion Seq Grid"],"l2_s8_mseq_amplitude":[3890,1,["l",1.0,-0.0],0,127,"L2 S8 MSEQ Amplitude"],"l2_s8_mseq_smoothness":[3892,1,["l",1.0,-0.0],0,127,"L2 S8 MSEQ Smoothness"],"l2_s8_mseq_length":[3894,1,["l",1.0,-1.0],0,15,"L2 S8 MSEQ Length"],"l2_s8_motion_seq_grid":[3898,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L2 S8 Motion Seq Grid"],"l3_lane_speed":[4006,1,["l",1.0,-0.0],0,127,"L3 Lane Speed"],"l3_lane_unit_multiply":[4008,1,["e",{"0":"50%","1":"66%","2":"75%","3":"100%","4":"133%","5":"150%","6":"200%","7":"266%","8":"300%","9":"400%","10":"600%","11":"800%","12":"1200%","13":"1600%","14":"2400%","15":"3200%","16":"6400%","17":"Common","18":"Arp"}],0,18,"L3 Lane Unit Multiply"],"l3_lane_key_on_delay_time":[4016,1,["l",1.0,-0.0],0,127,"L3 Lane Key On Delay Time"],"l3_lane_key_on_delay_step":[4018,1,["l",1.0,-0.0],0,32,"L3 Lane Key On Delay Step"],"l3_lane_fade_in_time_length":[4020,1,["l",1.0,-0.0],0,127,"L3 Lane Fade In Time Length"],"l3_lane_fade_in_step_length":[4022,1,["l",1.0,-0.0],0,32,"L3 Lane Fade In Step Length"],"l3_s1_mseq_amplitude":[4032,1,["l",1.0,-0.0],0,127,"L3 S1 MSEQ Amplitude"],"l3_s1_mseq_smoothness":[4034,1,["l",1.0,-0.0],0,127,"L3 S1 MSEQ Smoothness"],"l3_s1_mseq_length":[4036,1,["l",1.0,-1.0],0,15,"L3 S1 MSEQ Length"],"l3_s1_motion_seq_grid":[4040,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S1 Motion Seq Grid"],"l3_s2_mseq_amplitude":[4138,1,["l",1.0,-0.0],0,127,"L3 S2 MSEQ Amplitude"],"l3_s2_mseq_smoothness":[4140,1,["l",1.0,-0.0],0,127,"L3 S2 MSEQ Smoothness"],"l3_s2_mseq_length":[4142,1,["l",1.0,-1.0],0,15,"L3 S2 MSEQ Length"],"l3_s2_motion_seq_grid":[4146,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S2 Motion Seq Grid"],"l3_s3_mseq_amplitude":[4244,1,["l",1.0,-0.0],0,127,"L3 S3 MSEQ Amplitude"],"l3_s3_mseq_smoothness":[4246,1,["l",1.0,-0.0],0,127,"L3 S3 MSEQ Smoothness"],"l3_s3_mseq_length":[4248,1,["l",1.0,-1.0],0,15,"L3 S3 MSEQ Length"],"l3_s3_motion_seq_grid":[4252,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S3 Motion Seq Grid"],"l3_s4_mseq_amplitude":[4350,1,["l",1.0,-0.0],0,127,"L3 S4 MSEQ Amplitude"],"l3_s4_mseq_smoothness":[4352,1,["l",1.0,-0.0],0,127,"L3 S4 MSEQ Smoothness"],"l3_s4_mseq_length":[4354,1,["l",1.0,-1.0],0,15,"L3 S4 MSEQ Length"],"l3_s4_motion_seq_grid":[4358,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S4 Motion Seq Grid"],"l3_s5_mseq_amplitude":[4456,1,["l",1.0,-0.0],0,127,"L3 S5 MSEQ Amplitude"],"l3_s5_mseq_smoothness":[4458,1,["l",1.0,-0.0],0,127,"L3 S5 MSEQ Smoothness"],"l3_s5_mseq_length":[4460,1,["l",1.0,-1.0],0,15,"L3 S5 MSEQ Length"],"l3_s5_motion_seq_grid":[4464,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S5 Motion Seq Grid"],"l3_s6_mseq_amplitude":[4562,1,["l",1.0,-0.0],0,127,"L3 S6 MSEQ Amplitude"],"l3_s6_mseq_smoothness":[4564,1,["l",1.0,-0.0],0,127,"L3 S6 MSEQ Smoothness"],"l3_s6_mseq_length":[4566,1,["l",1.0,-1.0],0,15,"L3 S6 MSEQ Length"],"l3_s6_motion_seq_grid":[4570,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S6 Motion Seq Grid"],"l3_s7_mseq_amplitude":[4668,1,["l",1.0,-0.0],0,127,"L3 S7 MSEQ Amplitude"],"l3_s7_mseq_smoothness":[4670,1,["l",1.0,-0.0],0,127,"L3 S7 MSEQ Smoothness"],"l3_s7_mseq_length":[4672,1,["l",1.0,-1.0],0,15,"L3 S7 MSEQ Length"],"l3_s7_motion_seq_grid":[4676,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S7 Motion Seq Grid"],"l3_s8_mseq_amplitude":[4774,1,["l",1.0,-0.0],0,127,"L3 S8 MSEQ Amplitude"],"l3_s8_mseq_smoothness":[4776,1,["l",1.0,-0.0],0,127,"L3 S8 MSEQ Smoothness"],"l3_s8_mseq_length":[4778,1,["l",1.0,-1.0],0,15,"L3 S8 MSEQ Length"],"l3_s8_motion_seq_grid":[4782,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L3 S8 Motion Seq Grid"],"l4_lane_speed":[4890,1,["l",1.0,-0.0],0,127,"L4 Lane Speed"],"l4_lane_unit_multiply":[4892,1,["e",{"0":"50%","1":"66%","2":"75%","3":"100%","4":"133%","5":"150%","6":"200%","7":"266%","8":"300%","9":"400%","10":"600%","11":"800%","12":"1200%","13":"1600%","14":"2400%","15":"3200%","16":"6400%","17":"Common","18":"Arp"}],0,18,"L4 Lane Unit Multiply"],"l4_lane_key_on_delay_time":[4900,1,["l",1.0,-0.0],0,127,"L4 Lane Key On Delay Time"],"l4_lane_key_on_delay_step":[4902,1,["l",1.0,-0.0],0,32,"L4 Lane Key On Delay Step"],"l4_lane_fade_in_time_length":[4904,1,["l",1.0,-0.0],0,127,"L4 Lane Fade In Time Length"],"l4_lane_fade_in_step_length":[4906,1,["l",1.0,-0.0],0,32,"L4 Lane Fade In Step Length"],"l4_s1_mseq_amplitude":[4916,1,["l",1.0,-0.0],0,127,"L4 S1 MSEQ Amplitude"],"l4_s1_mseq_smoothness":[4918,1,["l",1.0,-0.0],0,127,"L4 S1 MSEQ Smoothness"],"l4_s1_mseq_length":[4920,1,["l",1.0,-1.0],0,15,"L4 S1 MSEQ Length"],"l4_s1_motion_seq_grid":[4924,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S1 Motion Seq Grid"],"l4_s2_mseq_amplitude":[5022,1,["l",1.0,-0.0],0,127,"L4 S2 MSEQ Amplitude"],"l4_s2_mseq_smoothness":[5024,1,["l",1.0,-0.0],0,127,"L4 S2 MSEQ Smoothness"],"l4_s2_mseq_length":[5026,1,["l",1.0,-1.0],0,15,"L4 S2 MSEQ Length"],"l4_s2_motion_seq_grid":[5030,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S2 Motion Seq Grid"],"l4_s3_mseq_amplitude":[5128,1,["l",1.0,-0.0],0,127,"L4 S3 MSEQ Amplitude"],"l4_s3_mseq_smoothness":[5130,1,["l",1.0,-0.0],0,127,"L4 S3 MSEQ Smoothness"],"l4_s3_mseq_length":[5132,1,["l",1.0,-1.0],0,15,"L4 S3 MSEQ Length"],"l4_s3_motion_seq_grid":[5136,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S3 Motion Seq Grid"],"l4_s4_mseq_amplitude":[5234,1,["l",1.0,-0.0],0,127,"L4 S4 MSEQ Amplitude"],"l4_s4_mseq_smoothness":[5236,1,["l",1.0,-0.0],0,127,"L4 S4 MSEQ Smoothness"],"l4_s4_mseq_length":[5238,1,["l",1.0,-1.0],0,15,"L4 S4 MSEQ Length"],"l4_s4_motion_seq_grid":[5242,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S4 Motion Seq Grid"],"l4_s5_mseq_amplitude":[5340,1,["l",1.0,-0.0],0,127,"L4 S5 MSEQ Amplitude"],"l4_s5_mseq_smoothness":[5342,1,["l",1.0,-0.0],0,127,"L4 S5 MSEQ Smoothness"],"l4_s5_mseq_length":[5344,1,["l",1.0,-1.0],0,15,"L4 S5 MSEQ Length"],"l4_s5_motion_seq_grid":[5348,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S5 Motion Seq Grid"],"l4_s6_mseq_amplitude":[5446,1,["l",1.0,-0.0],0,127,"L4 S6 MSEQ Amplitude"],"l4_s6_mseq_smoothness":[5448,1,["l",1.0,-0.0],0,127,"L4 S6 MSEQ Smoothness"],"l4_s6_mseq_length":[5450,1,["l",1.0,-1.0],0,15,"L4 S6 MSEQ Length"],"l4_s6_motion_seq_grid":[5454,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S6 Motion Seq Grid"],"l4_s7_mseq_amplitude":[5552,1,["l",1.0,-0.0],0,127,"L4 S7 MSEQ Amplitude"],"l4_s7_mseq_smoothness":[5554,1,["l",1.0,-0.0],0,127,"L4 S7 MSEQ Smoothness"],"l4_s7_mseq_length":[5556,1,["l",1.0,-1.0],0,15,"L4 S7 MSEQ Length"],"l4_s7_motion_seq_grid":[5560,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S7 Motion Seq Grid"],"l4_s8_mseq_amplitude":[5658,1,["l",1.0,-0.0],0,127,"L4 S8 MSEQ Amplitude"],"l4_s8_mseq_smoothness":[5660,1,["l",1.0,-0.0],0,127,"L4 S8 MSEQ Smoothness"],"l4_s8_mseq_length":[5662,1,["l",1.0,-1.0],0,15,"L4 S8 MSEQ Length"],"l4_s8_motion_seq_grid":[5666,1,["e",{"1":"60","2":"80","3":"120","4":"160","5":"240","6":"320","7":"480"}],1,7,"L4 S8 Motion Seq Grid"]}};
 
 // ═══ Drum ════════════════════════════════════════════════════════════
-const DRUM_KEY1_BASE  = 12469;
+const DRUM_KEY1_BASE  = 12469;  // key 1 data (Drum block start + 9)
 const DRUM_KEY_STRIDE = 68;
 const DRUM_KEY_COUNT  = 73;
-const DRUM_MIDI_START = 12;  // C0
+const DRUM_MIDI_START = 24;  // key 1 = MIDI note 24 (C0 with C3 = 60)
 
 const DRUM_KEY = {
   drumKeySW: 0, drumKeyRcvNoteOff: 4, drumKeyAssignMode: 6, drumKeyGroup: 8,
@@ -1340,15 +1208,15 @@ const DRUM_PART_COMMON = {
   drumPartVolume: 6831, drumPartPan: 6833,
   drumPartReverbSend: 6835, drumPartVariationSend: 6837, drumPartDryLevel: 6839,
   drumPartOutput: 6847,
-  drumPartFilterAegAttack: 6849, drumPartFilterAegDecay: 6851,
-  drumPartFilterAegSustain: 6853, drumPartFilterAegRelease: 6855,
+  drumPartAegAttack: 6849, drumPartAegDecay: 6851,
+  drumPartAegSustain: 6853, drumPartAegRelease: 6855,
   drumPartControlGroup: 6903, drumPart2EqType: 6961
 };
 
 const DRUM_ASSIGN_MODES = ['Single','Multi'];
 const DRUM_GROUPS = ['Off','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'];
 const DRUM_CONNECT = ['Thru','InsA','InsB'];
-const DRUM_EQ_TYPES = ['2-Band','P.EQ','Boost6','—','—','Thru'];
+const DRUM_EQ_TYPES = ['2-Band','P.EQ','Boost6','Boost12','Boost18','Thru'];
 
 // ═══ Common FX ══════════════════════════════════════════════════════
 const FX_TYPES = {
@@ -1607,77 +1475,127 @@ function detectEngine(perf) {
   return 'AWM2';
 }
 
-// Operator / element base helpers — part-aware (v5.4)
-// Add partDelta(S.currentPart) to shift constants to the active part's engine pool
-function fmxOpBase(op)   { return FMX_OP1_BASE   + (op-1) * FMX_OP_STRIDE   + partDelta(S.currentPart); }
-function awm2ElemBase(e) { return AWM2_ELEM1_BASE + (e-1)  * AWM2_ELEM_STRIDE + partDelta(S.currentPart); }
-function drumKeyBase(k)  { return DRUM_KEY1_BASE  + (k-1)  * DRUM_KEY_STRIDE  + partDelta(S.currentPart); }
-function anxOscBase(o)   { return ANX_OSC_BASES[o] + partDelta(S.currentPart); }
-
-// AWM2 element count for current part (v5.4: dynamic, max 128)
-// Primary: blob[engineBase - 2] = EC byte (serializer: AWM2_ELEMENT_COUNT_REL_FROM_ENGINE_TYPE = -2)
-// Fallback: size-based calculation
-function getAWM2ElemCount() {
-  if (!S.perfBytes) return AWM2_ELEM_COUNT;
-  const pd = partDelta(S.currentPart);
-  const engineBase = 12466 + pd;  // engine_start_abs = AWM2_ELEM1_BASE - 3 + pd
-  const ecByte = S.perfBytes[engineBase - 2];
-  if (ecByte >= 8 && ecByte <= 128) return ecByte;
-  // Fallback: derive from blob size
-  const elem1Base = AWM2_ELEM1_BASE + pd;
-  const elemBytes = S.perfBytes.length - elem1Base;
-  if (elemBytes <= 0) return AWM2_ELEM_COUNT;
-  return Math.max(8, Math.min(128, Math.round((elemBytes + 4) / AWM2_ELEM_STRIDE)));
+// ─── ESP FIELD WIDGETS ────────────────────────────────────────────
+function espDecode(e, raw) {
+  if (!e) return String(raw);
+  if (e[0] === 'l') {
+    const off = Math.abs(e[2] - Math.round(e[2])) < 0.1 ? Math.round(e[2]) : e[2];
+    const v = (raw - off) / e[1];
+    return String(e[1] < 1 ? Math.round(v) : Math.round(v * 100) / 100);
+  }
+  if (e[0] === 'e') return e[1][raw] !== undefined ? e[1][raw] : String(raw);
+  const p = e[1];
+  if (raw <= p[0][1]) return String(p[0][0]);
+  for (let i = 1; i < p.length; i++) {
+    if (raw <= p[i][1]) {
+      const [x0, y0] = p[i - 1], [x1, y1] = p[i];
+      const v = x0 + (x1 - x0) * (raw - y0) / (y1 - y0);
+      return Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
+    }
+  }
+  return String(p[p.length - 1][0]);
 }
 
-// Multi-part base helpers (v5.4)
-// Part N Common starts at PART_BASE + (N-1)*PART_STRIDE
+// One row for an ESP-measured field at blob offset `abs`.
+function espRow(area, key, abs, label) {
+  const d = ESPF[area] && ESPF[area][key];
+  if (!d || !S.perfBytes || abs + d[1] > S.perfBytes.length) return '';
+  const [rel, size, e, lo, hi, name] = d;
+  const lbl = label || name;
+  if (e && e[0] === 'e') return selRow(lbl, abs, e[1]);
+  const raw = size === 2 ? u16le(S.perfBytes, abs) : S.perfBytes[abs];
+  const id = 'esp_' + abs;
+  const chg = S.deltas.has(abs) || (size === 2 && S.deltas.has(abs + 1));
+  return `<div class="srow">
+    <div class="srow-hdr">
+      <span class="sname">${lbl}</span>
+      <span class="sval${chg?' chg':''}" id="${id}_v">${espDecode(e, raw)}</span>
+    </div>
+    <input type="range" id="${id}" class="${chg?'chg':''}"
+      min="${lo}" max="${hi}" value="${Math.max(lo, Math.min(hi, raw))}"
+      oninput="onEspSlider('${id}','${area}','${key}',${abs},+this.value)">
+  </div>`;
+}
+function onEspSlider(id, area, key, abs, raw) {
+  const d = ESPF[area][key];
+  if (d[1] === 2) w16le(abs, raw, d[5]); else writeByte(abs, raw, d[5]);
+  const v = document.getElementById(id + '_v');
+  if (v) { v.textContent = espDecode(d[2], raw); v.classList.add('chg'); }
+  const r = document.getElementById(id);
+  if (r) r.classList.add('chg');
+}
+// Rows for several keys of one area; base = blob offset of rel 0 of that area.
+function espRows(area, base, keys) {
+  return keys.map(k => espRow(area, k, base + ESPF[area][k][0])).join('');
+}
+
+// ─── ENGINE POOL ──────────────────────────────────────────────────
+// S = 6701 + P*5765 - 6; each block = 00 + u32 BE magic + data; ESP rel 0 = start + 5.
+const ESP_REL0_PART1 = 12465;
+function engineBlocks(blob) {
+  const out = [];
+  if (!blob || blob.length < 6700) return out;
+  const n = blob[6695];
+  if (!(n >= 1 && n <= 16)) return out;
+  let pos = 6701 + n * 5765 - 6;
+  for (let p = 1; p <= n; p++) {
+    if (pos + 5 > blob.length) break;
+    const m = ((blob[pos+1] << 24) | (blob[pos+2] << 16) | (blob[pos+3] << 8) | blob[pos+4]) >>> 0;
+    let engine, size;
+    if (m === 73) { engine = 'Drum'; size = 4968; }
+    else if (m === 82) { engine = 'FMX'; size = 1148; }
+    else if (m === 110) { engine = 'ANX'; size = 689; }
+    else if ([8, 16, 32, 64, 128].includes(m)) { engine = 'AWM2'; size = 4 + 313 * m; }
+    else break;
+    out.push({ part: p, engine, start: pos, rel0: pos + 5, size, magic: m });
+    pos += size;
+  }
+  return out;
+}
+// Offset to add to a part-1 engine address (ESP rel 0 = 12465) for part n.
+function engDelta(n) {
+  const b = (S.engineBlocks || [])[n - 1];
+  return b ? b.rel0 - ESP_REL0_PART1 : 0;
+}
+function engRel0() { return ESP_REL0_PART1 + engDelta(S.currentPart); }
+
+// Operator / element / key / oscillator data start for the current part
+function fmxOpBase(op)   { return FMX_OP1_BASE   + (op-1) * FMX_OP_STRIDE   + engDelta(S.currentPart); }
+function awm2ElemBase(e) { return AWM2_ELEM1_BASE + (e-1)  * AWM2_ELEM_STRIDE + engDelta(S.currentPart); }
+function drumKeyBase(k)  { return DRUM_KEY1_BASE  + (k-1)  * DRUM_KEY_STRIDE  + engDelta(S.currentPart); }
+function anxOscBase(o)   { return ANX_OSC_BASES[o] + engDelta(S.currentPart); }
+
+// AWM2 element slots of the current part = the AWM2 block magic (8…128)
+function getAWM2ElemCount() {
+  const b = (S.engineBlocks || [])[S.currentPart - 1];
+  return (b && b.engine === 'AWM2') ? b.magic : AWM2_ELEM_COUNT;
+}
+
+// Part Common N starts at 6701 + (N-1)*5765. Part Common fields use their
+// part-1 address + partDelta(n).
 function partBase(n) { return PART_BASE + (n - 1) * PART_STRIDE; }
-
-// Engine pool for part N starts after Part Common data.
-// Part Common layout: 5758 bytes of common data + 5-byte sub-blob separator header.
-// Engine pool starts at partBase(n) + 5763.
-// For Part 1 this equals PART_BASE + 5763 = 6708 + 5763 = 12471 ≈ confirmed constants.
-const PART_ENGINE_POOL_OFFSET = 5763;
-function enginePoolBase(n) { return partBase(n) + PART_ENGINE_POOL_OFFSET; }
-
-// The per-engine "absolute" constants (FMX_OP1_BASE etc.) are only correct for Part 1.
-// For other parts we must offset them by the part delta.
 function partDelta(n) { return partBase(n) - PART_BASE; }  // = (n-1)*PART_STRIDE
 
-// Detect engine for all parts in current perf blob.
-// Returns array indexed 1..numParts.
+// Engine of every part (1-indexed) from the engine pool. Falls back to the
+// EPFM engine bits / blob[6700] for part 1 if the pool cannot be read.
 function detectPartEngines(blob, numParts, epfmBits) {
-  const ENG_MAP = { 0: 'AWM2', 1: 'Drum', 2: 'FMX', 3: 'ANX' };
-  const EPFM_MAP = { 0x01: 'AWM2', 0x02: 'FMX', 0x04: 'ANX' };
-  const result = [null]; // 1-indexed
-
-  // Part 1: use EPFM bits as primary, blob[6700] to disambiguate Drum vs AWM2
-  let e1 = null;
-  if (epfmBits != null) {
-    if (epfmBits & 0x04) e1 = 'ANX';
-    else if (epfmBits & 0x02) e1 = 'FMX';
-    else if (epfmBits & 0x01) {
-      // Drum and AWM2 share 0x01 — use blob[6700] to tell them apart
-      e1 = (blob.length > 6700 && blob[6700] === 1) ? 'Drum' : 'AWM2';
+  const result = [null];
+  const blocks = engineBlocks(blob);
+  for (let p = 1; p <= numParts; p++) {
+    if (blocks[p - 1]) { result.push(blocks[p - 1].engine); continue; }
+    if (p === 1) {
+      let e1 = null;
+      if (epfmBits != null) {
+        if (epfmBits & 0x04) e1 = 'ANX';
+        else if (epfmBits & 0x02) e1 = 'FMX';
+        else if (epfmBits & 0x01) e1 = (blob.length > 6700 && blob[6700] === 1) ? 'Drum' : 'AWM2';
+      }
+      if (!e1 && blob.length > 6700) e1 = ({ 0: 'AWM2', 1: 'Drum', 2: 'FMX', 3: 'ANX' })[blob[6700]] || 'AWM2';
+      result.push(e1);
+    } else {
+      result.push('AWM2');
     }
   }
-  if (!e1 && blob.length > 6700) e1 = ENG_MAP[blob[6700]] || 'AWM2';
-  result.push(e1 || 'AWM2');
-
-  // Parts 2..N: scan for sub-blob separator 0x00000015 after part 1's engine pool
-  // Each part's engine byte sits immediately before the 0x00000015 separator
-  let scanned = 0;
-  for (let i = 7000; i < blob.length - 4 && scanned < numParts - 1; i++) {
-    if (blob[i]===0 && blob[i+1]===0 && blob[i+2]===0 && blob[i+3]===0x15) {
-      const eb = blob[i - 1];
-      result.push(ENG_MAP[eb] || 'AWM2');
-      scanned++;
-      i += 3;
-    }
-  }
-  // Pad remaining parts with AWM2 if scan found fewer than expected
-  while (result.length <= numParts) result.push('AWM2');
   return result;
 }
 
@@ -1702,7 +1620,7 @@ function onSlider(id, label, uiVal, min, max, abs, encType) {
   const raw = dec[encType] ? dec[encType](uiVal) : uiVal;
   writeByte(abs, raw, label);
   const el = document.getElementById(id);
-  if (el) el.value = raw;
+  if (el) el.value = uiVal;
   const valEl = document.getElementById(id + '_v');
   if (valEl) {
     valEl.textContent = uiVal;
@@ -2070,7 +1988,7 @@ function renderAWM2Element() {
     selRow('XA Control', base + AWM2_ELEM.xa_control, AWM2_XA_CONTROL) +
     selRow('Element Connect', base + AWM2_ELEM.elem_connect, AWM2_ELEM_CONNECT) +
     sl('awm2_egrp_'+e, 'Element Group', base + AWM2_ELEM.elem_group, 'direct', 0, 7) +
-    sl('awm2_wf_'+e, 'Waveform Lo', base + AWM2_ELEM.waveform_lo, 'direct', 0, 255);
+    sl16('awm2_wf_'+e, 'Waveform Number', base + AWM2_ELEM.waveform_lo, 'direct', 0, 7679);
 
   // Limits
   const limBody = midiRow('Note Low', base + AWM2_ELEM.note_limit_low) +
@@ -2122,13 +2040,13 @@ function renderAWM2Element() {
 
   // Filter
   const fltBody = selRow('Filter Type', base + AWM2_ELEM.filter_type, AWM2_FILTER_TYPES) +
-    sl('awm2_fcl_'+e, 'Cutoff (lo)', base + AWM2_ELEM.filter_cutoff_lo, 'direct', 0, 255) +
+    sl16('awm2_fcl_'+e, 'Cutoff', base + AWM2_ELEM.filter_cutoff_lo, 'direct', 0, 1023) +
     sl('awm2_fcv_'+e, 'Cutoff / Vel', base + AWM2_ELEM.filter_cutoff_vel, 'c64', -64, 63) +
     sl('awm2_fr_'+e, 'Resonance', base + AWM2_ELEM.filter_resonance, 'direct', 0, 127) +
     sl('awm2_frv_'+e, 'Resonance / Vel', base + AWM2_ELEM.filter_resonance_vel, 'c64', -64, 63) +
-    sl('awm2_hp_'+e, 'HPF Cutoff (lo)', base + AWM2_ELEM.hpf_cutoff_lo, 'direct', 0, 255) +
+    sl16('awm2_hp_'+e, 'HPF Cutoff', base + AWM2_ELEM.hpf_cutoff_lo, 'direct', 0, 1023) +
     sl('awm2_fd_'+e, 'Distance', base + AWM2_ELEM.filter_distance, 'c128', -128, 127) +
-    sl('awm2_fg_'+e, 'Gain', base + AWM2_ELEM.filter_gain, 'direct', 0, 255);
+    sl('awm2_fg_'+e, 'Gain (0.375 dB/step, 230 = 0 dB)', base + AWM2_ELEM.filter_gain, 'direct', 0, 255);
 
   // FEG
   const fegBody = sl('awm2_feA_'+e, 'Attack Time', base + AWM2_ELEM.filter_time_attack, 'direct', 0, 127) +
@@ -2146,11 +2064,11 @@ function renderAWM2Element() {
 
   // EQ
   const eqBody = selRow('EQ Type', base + AWM2_ELEM.eq_type, AWM2_EQ_TYPES) +
-    sl('awm2_eq_q_'+e, 'Q / Resonance', base + AWM2_ELEM.eq_q_or_resonance, 'direct', 0, 127) +
-    sl('awm2_eq_lf_'+e, 'Low Freq', base + AWM2_ELEM.eq_low_freq, 'direct', 0, 127) +
-    sl('awm2_eq_lg_'+e, 'Low Gain', base + AWM2_ELEM.eq_low_gain, 'c64', -64, 63) +
-    sl('awm2_eq_hf_'+e, 'High Freq', base + AWM2_ELEM.eq_high_freq, 'direct', 0, 255) +
-    sl('awm2_eq_hg_'+e, 'High Gain', base + AWM2_ELEM.eq_high_gain, 'c64', -64, 63);
+    sl('awm2_eq_q_'+e, 'Q', base + AWM2_ELEM.eq_q_or_resonance, 'direct', 0, 31) +
+    sl('awm2_eq_lf_'+e, 'Low Freq', base + AWM2_ELEM.eq_low_freq, 'direct', 0, 255) +
+    sl('awm2_eq_lg_'+e, 'Low Gain (raw −32..+32 = ±12 dB)', base + AWM2_ELEM.eq_low_gain, 'c64', -32, 32) +
+    sl('awm2_eq_hf_'+e, 'High Freq', base + AWM2_ELEM.eq_high_freq, 'direct', 131, 241) +
+    sl('awm2_eq_hg_'+e, 'High Gain (raw −32..+32 = ±12 dB)', base + AWM2_ELEM.eq_high_gain, 'c64', -32, 32);
 
   // LFO
   const lfoBody = cbRow('Extended LFO', base + AWM2_ELEM.extended_lfo) +
@@ -2239,16 +2157,14 @@ function renderAWM2PartEG() {
 // ─── FM-X TABS ────────────────────────────────────────────────────
 
 function renderFMXAlgo() {
-  const pd = partDelta(S.currentPart);
-  const FMX_ALG = FMX_ALG_ABS + pd;
-  const FMX_FB  = FMX_FB_ABS  + pd;
+  const R0 = engRel0();
+  const FMX_ALG = R0 + ESPF.FMX.algorithm_number[0];
   const headline = `<div class="content-headline">
     <h2>Algorithm &amp; Feedback · Part ${S.currentPart}</h2>
     <div class="sub">FM-X synthesis topology</div>
   </div>`;
 
-  const algoVal = S.perfBytes[FMX_ALG] + 1;  // raw = algo - 1
-  const algoChg = S.deltas.has(FMX_ALG);
+  const algoVal = S.perfBytes[FMX_ALG] + 1;  // raw = algorithm - 1
   let algoGrid = '<div class="algo-grid">';
   for (let a = 1; a <= 88; a++) {
     const active = a === algoVal;
@@ -2257,26 +2173,22 @@ function renderFMXAlgo() {
   }
   algoGrid += '</div>';
 
-  const fbBody = sl('fmxFb', 'Feedback', FMX_FB, 'direct', 0, 127);
-
-  const ENG = 12466 + pd;  // FM-X engine base for current part
-  const harmBody =
-    sl('fmxHarm', 'FM Color Harmonics (OP1)', ENG + 69, 'direct', 0, 255);
+  const fbBody = espRows('FMX', R0, ['feedback_level']);
+  const colorBody = espRows('FMX', R0, ['fm_depth','fm_harmonics','fm_attack','fm_decay','fm_sustain','fm_release','fm_texture']);
 
   return headline +
     `<div class="section engine-FMX">
       <div class="sec-header"><div class="sec-title">Algorithm (current: ${algoVal})</div>
-        <div class="sec-badge">1..70</div>
+        <div class="sec-badge">1..88</div>
       </div>
       <div class="sec-body single" style="padding:18px">${algoGrid}</div>
     </div>` +
     sec('Feedback', fbBody, { engine: 'FMX' }) +
-    sec('FM Color', harmBody, { engine: 'FMX' });
+    sec('FM Color', colorBody, { engine: 'FMX' });
 }
 
 // Inline sub-element selector row — rendered between overview and detail
 function subElemSelectorRow(items, engineClass) {
-  // items: [{label, n}]
   return `<div class="inline-elem-row">` +
     items.map(({label, n}) => {
       const active = S.currentSubElem === n;
@@ -2288,16 +2200,15 @@ function subElemSelectorRow(items, engineClass) {
 
 function renderFMXOp() {
   const op = S.currentSubElem;
-  const base = fmxOpBase(op);
+  const base = fmxOpBase(op);   // operator data start
 
-  // Overview table — all 8 OPs at a glance, click to select
   let overviewRows = '';
   for (let o = 1; o <= FMX_OP_COUNT; o++) {
     const b = fmxOpBase(o);
     const lvl    = S.perfBytes[b + FMX_OP_OFF.level];
     const coarse = S.perfBytes[b + FMX_OP_OFF.coarse];
     const fine   = S.perfBytes[b + FMX_OP_OFF.fine];
-    const det    = S.perfBytes[b + FMX_OP_OFF.detune] - 7;  // c16 center=7
+    const det    = S.perfBytes[b + FMX_OP_OFF.detune] - 15;  // raw = v + 15
     const active = o === op;
     overviewRows += `<tr class="op-row ${active?'active':''}" onclick="selectSubElem(${o})" title="Select OP${o}">
       <td class="op-label">OP${o}</td>
@@ -2326,207 +2237,119 @@ function renderFMXOp() {
 
   const headline = `<div class="content-headline">
     <h2>Operator ${op}</h2>
-    <div class="sub">Base offset: <code>${base}</code> · Stride: 123 bytes · <span style="color:var(--acc)">editing OP${op}</span></div>
+    <div class="sub">Data offset: <code>${base}</code> · Stride: 123 bytes · <span style="color:var(--acc)">editing OP${op}</span></div>
   </div>`;
 
-  // Form / Freq
-  const formBody = selRow('Spectral Form', base + FMX_OP_OFF.spectral, FMX_SPECTRAL_FORMS) +
-    sl('fmx_skirt_'+op, 'Spectral Skirt', base + FMX_OP_OFF.spectral_skirt, 'direct', 0, 7) +
-    sl('fmx_sres_'+op, 'Spectral Reso', base + FMX_OP_OFF.spectral_resonance, 'direct', 0, 99) +
-    sl('fmx_coarse_'+op, 'Coarse', base + FMX_OP_OFF.coarse, 'direct', 0, 99) +
-    sl('fmx_fine_'+op, 'Fine', base + FMX_OP_OFF.fine, 'direct', 0, 99) +
-    sl('fmx_det_'+op, 'Detune', base + FMX_OP_OFF.detune, 'c16', -7, 7) +
-    sl('fmx_pkf_'+op, 'Pitch / Key', base + FMX_OP_OFF.pitch_key_fixed, 'direct', 0, 7) +
-    sl('fmx_pvf_'+op, 'Pitch / Vel', base + FMX_OP_OFF.pitch_vel_fixed, 'direct', 0, 7);
-
-  // Level
-  const lvlBody = sl('fmx_lvl_'+op, 'Level', base + FMX_OP_OFF.level, 'direct', 0, 99) +
-    sl('fmx_lvv_'+op, 'Level / Vel', base + FMX_OP_OFF.level_vel, 'direct', 0, 7) +
-    midiRow('AEG Breakpoint', base + FMX_OP_OFF.aeg_breakpoint) +
-    sl('fmx_lvk_'+op, 'Level Key Lo', base + FMX_OP_OFF.lvl_key_lo, 'direct', 0, 99) +
-    sl('fmx_lvkh_'+op, 'Level Key Hi', base + FMX_OP_OFF.lvl_key_hi, 'direct', 0, 99) +
-    sl('fmx_clo_'+op, 'Curve Lo', base + FMX_OP_OFF.curve_lo, 'direct', 0, 3) +
-    sl('fmx_chi_'+op, 'Curve Hi', base + FMX_OP_OFF.curve_hi, 'direct', 0, 3) +
-    sl('fmx_tk_'+op, 'Time / Key', base + FMX_OP_OFF.time_key, 'direct', 0, 7);
-
-  // AEG
-  const aegBody = sl('fmx_aA_'+op, 'Attack', base + FMX_OP_OFF.attack, 'direct', 0, 99) +
-    sl('fmx_aD1_'+op, 'Decay 1', base + FMX_OP_OFF.decay1, 'direct', 0, 99) +
-    sl('fmx_aD2_'+op, 'Decay 2', base + FMX_OP_OFF.decay2, 'direct', 0, 99) +
-    sl('fmx_aR_'+op, 'Release', base + FMX_OP_OFF.release, 'direct', 0, 99) +
-    sl('fmx_aH_'+op, 'Hold', base + FMX_OP_OFF.hold, 'direct', 0, 99) +
-    sl('fmx_aTA_'+op, 'Time Attack', base + FMX_OP_OFF.time_attack, 'direct', 0, 99) +
-    sl('fmx_aTD_'+op, 'Time Delay', base + FMX_OP_OFF.time_delay, 'direct', 0, 99) +
-    sl('fmx_aIL_'+op, 'Initial Level', base + FMX_OP_OFF.level_initial, 'c50', -50, 49) +
-    sl('fmx_aAL_'+op, 'Attack Level', base + FMX_OP_OFF.level_attack, 'c50', -50, 49) +
-    sl('fmx_aALL_'+op, 'AEG Attack Level', base + FMX_OP_OFF.aeg_attack_level, 'direct', 0, 99) +
-    sl('fmx_aD1L_'+op, 'AEG Decay 1 Level', base + FMX_OP_OFF.aeg_decay1_level, 'direct', 0, 99) +
-    sl('fmx_aD2L_'+op, 'AEG Decay 2 Level', base + FMX_OP_OFF.aeg_decay2_level, 'direct', 0, 99) +
-    sl('fmx_aRL_'+op, 'AEG Release Level', base + FMX_OP_OFF.aeg_release_level, 'direct', 0, 99);
-
-  // 2nd LFO destinations (per OP)
-  const lfo2Body =
-    sl('fmx_lfo2p_'+op, '2nd LFO Pitch Dest', base + FMX_OP_OFF.lfo2_pitch_mod_dest, 'direct', 0, 7) +
-    sl('fmx_lfo2a_'+op, '2nd LFO Amp Dest', base + FMX_OP_OFF.lfo2_amp_mod_dest, 'direct', 0, 7);
+  const oscBody = espRows('FMX_OP', base, ['oscillator_key_on_reset','oscillator_frequency_mode']) +
+    sl('fmx_coarse_'+op, 'Coarse (raw)', base + FMX_OP_OFF.coarse, 'direct', 0, 31) +
+    sl('fmx_fine_'+op, 'Fine (raw)', base + FMX_OP_OFF.fine, 'direct', 0, 99) +
+    espRows('FMX_OP', base, ['detune','pitch_key_follow_sensitivity','pitch_velocity_sensitivity',
+      'spectral_form','spectral_skirt','spectral_resonance']);
+  const pegBody = espRows('FMX_OP', base, ['peg_initial_level','peg_attack_level','peg_attack_time','peg_decay_time']);
+  const aegBody = espRows('FMX_OP', base, ['aeg_attack_time','aeg_decay_1_time','aeg_decay_2_time','aeg_release_time','aeg_hold_time',
+    'aeg_attack_level','aeg_decay_1_level','aeg_decay_2_level','aeg_release_hold_level','aeg_time_key_follow']);
+  const lvlBody = espRows('FMX_OP', base, ['operator_level','level_velocity_sensitivity','level_scaling_break_point',
+    'level_scaling_low_depth','level_scaling_high_depth','level_scaling_low_curve','level_scaling_high_curve']);
+  const modBody = espRows('FMX_OP', base, ['pitch_mod_depth_offset','amp_mod_depth_offset',
+    'pitch_controller_sensitivity','level_controller_sensitivity']);
 
   return overview + opSelector + headline +
-    sec('Level &amp; Key Scaling', lvlBody, { engine: 'FMX' }) +
+    sec('Oscillator', oscBody, { engine: 'FMX' }) +
+    sec('Operator Pitch EG', pegBody, { engine: 'FMX' }) +
     sec('Amplitude Envelope', aegBody, { engine: 'FMX', badge: 'AEG' }) +
-    sec('2nd LFO Modulation', lfo2Body, { engine: 'FMX', badge: 'per-OP' });
+    sec('Level &amp; Key Scaling', lvlBody, { engine: 'FMX' }) +
+    sec('Modulation &amp; Controllers', modBody, { engine: 'FMX', badge: 'per-OP' });
 }
 
 function renderFMXPeg() {
-  const ENG = 12466 + partDelta(S.currentPart);  // FM-X engine base (part-aware)
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
-    <h2>Pitch EG (Part)</h2>
-    <div class="sub">Part-level pitch envelope for FM-X</div>
+    <h2>Pitch EG &amp; Part Settings · Part ${S.currentPart}</h2>
+    <div class="sub">FM-X block, pre-operator area</div>
   </div>`;
-
-  const lvlBody =
-    sl('fmx_peg_li', 'Initial Level', ENG + FMX_PRE_OP.peg_level_initial, 'c50', -50, 49) +
-    sl('fmx_peg_la', 'Attack Level', ENG + FMX_PRE_OP.peg_level_attack, 'c50', -50, 49) +
-    sl('fmx_peg_ld1', 'Decay 1 Level', ENG + FMX_PRE_OP.peg_level_decay1, 'c50', -50, 49) +
-    sl('fmx_peg_ld2', 'Decay 2 Level', ENG + FMX_PRE_OP.peg_level_decay2, 'c50', -50, 49) +
-    sl('fmx_peg_lr', 'Release Level', ENG + FMX_PRE_OP.peg_level_release, 'c50', -50, 49);
-
-  const timeBody =
-    sl('fmx_peg_ta', 'Attack Time', ENG + FMX_PRE_OP.peg_time_attack, 'direct', 0, 99) +
-    sl('fmx_peg_td1', 'Decay 1 Time', ENG + FMX_PRE_OP.peg_time_decay1, 'direct', 0, 99) +
-    sl('fmx_peg_td2', 'Decay 2 Time', ENG + FMX_PRE_OP.peg_time_decay2, 'direct', 0, 99) +
-    sl('fmx_peg_tr', 'Release Time', ENG + FMX_PRE_OP.peg_time_release, 'direct', 0, 99) +
-    sl('fmx_peg_tv', 'Pitch / Vel', ENG + FMX_PRE_OP.peg_pitch_velocity, 'c64', -64, 63) +
-    sl('fmx_peg_rp', 'Random Pitch', ENG + FMX_PRE_OP.peg_random_pitch, 'direct', 0, 127) +
-    sl('fmx_peg_pk', 'Pitch / Key', ENG + FMX_PRE_OP.peg_pitch_key, 'c96', -96, 31) +
-    midiRow('Center Key', ENG + FMX_PRE_OP.peg_center_key) +
-    sl('fmx_peg_dv', 'Depth / Vel', ENG + FMX_PRE_OP.peg_depth_velocity, 'direct', 0, 127) +
-    selRow('PEG Depth', ENG + FMX_PRE_OP.peg_depth, FMX_PEG_DEPTH) +
-    sl('fmx_peg_tk', 'Time / Key', ENG + FMX_PRE_OP.peg_time_key, 'direct', 0, 127);
-
+  const partBody = espRows('FMX', R0, ['random_pan_depth','alternate_pan_depth','scaling_pan_depth',
+    'key_on_delay_time_length','key_on_delay_tempo_sync_switch','key_on_delay_note_length']);
+  const pitchBody = espRows('FMX', R0, ['pitch_velocity_sensitivity','random_pitch_depth',
+    'pitch_key_follow_sensitivity','pitch_key_follow_sensitivity_center_note']);
+  const lvlBody = espRows('FMX', R0, ['peg_initial_level','peg_attack_level','peg_decay_1_level','peg_decay_2_level','peg_release_level']);
+  const timeBody = espRows('FMX', R0, ['peg_attack_time','peg_decay_1_time','peg_decay_2_time','peg_release_time',
+    'peg_depth_vel_sensitivity','peg_depth','peg_time_key_follow']);
   return headline +
+    sec('Pan &amp; Key On Delay', partBody, { engine: 'FMX' }) +
+    sec('Pitch', pitchBody, { engine: 'FMX' }) +
     sec('PEG Levels', lvlBody, { engine: 'FMX' }) +
-    sec('PEG Times &amp; Scaling', timeBody, { engine: 'FMX' });
+    sec('PEG Times &amp; Depth', timeBody, { engine: 'FMX' });
 }
 
 function renderFMXFilter() {
-  const ENG = 12466 + partDelta(S.currentPart);
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
     <h2>FM-X Filter &amp; FEG</h2>
-    <div class="sub">Filter, FEG and Key Follow</div>
+    <div class="sub">Filter, FEG and key follow</div>
   </div>`;
-
-  const fltBody = selRow('Filter Type', ENG + FMX_PRE_OP.filter_type, FMX_FILTER_TYPES) +
-    sl16('fmx_fc', 'Cutoff', ENG + FMX_PRE_OP.filter_cutoff_lo, 'direct', 0, 1023) +
-    sl('fmx_fcv', 'Cutoff / Vel', ENG + FMX_PRE_OP.filter_cutoff_vel, 'c64', -64, 63) +
-    sl('fmx_fr', 'Resonance', ENG + FMX_PRE_OP.filter_resonance, 'direct', 0, 127) +
-    sl('fmx_frv', 'Resonance / Vel', ENG + FMX_PRE_OP.filter_resonance_vel, 'direct', 0, 127) +
-    sl('fmx_hp', 'HPF Cutoff', ENG + FMX_PRE_OP.filter_hpf_cutoff, 'direct', 0, 127);
-
-  const fegLvlBody =
-    sl('fmx_feg_h', 'Hold Level', ENG + FMX_PRE_OP.feg_hold_level, 'c128', -128, 127) +
-    sl('fmx_feg_a', 'Attack Level', ENG + FMX_PRE_OP.feg_attack_level, 'c128', -128, 127) +
-    sl('fmx_feg_d', 'Decay Level', ENG + FMX_PRE_OP.feg_decay_level, 'c128', -128, 127) +
-    sl('fmx_feg_s', 'Sustain Level', ENG + FMX_PRE_OP.feg_sustain_level, 'c128', -128, 127) +
-    sl('fmx_feg_r', 'Release Level', ENG + FMX_PRE_OP.feg_release_level, 'c128', -128, 127);
-
-  const fegTimeBody =
-    sl('fmx_feg_th', 'Hold Time', ENG + FMX_PRE_OP.feg_hold_time, 'direct', 0, 127) +
-    sl('fmx_feg_ta', 'Attack Time', ENG + FMX_PRE_OP.feg_attack_time, 'direct', 0, 127) +
-    sl('fmx_feg_td', 'Decay Time', ENG + FMX_PRE_OP.feg_decay_time, 'direct', 0, 127) +
-    sl('fmx_feg_ts', 'Sustain Time', ENG + FMX_PRE_OP.feg_sustain_time, 'direct', 0, 127) +
-    sl('fmx_feg_tr', 'Release Time', ENG + FMX_PRE_OP.feg_release_time, 'direct', 0, 127) +
-    sl('fmx_feg_dep', 'FEG Depth', ENG + FMX_PRE_OP.feg_depth, 'c128', -128, 127) +
-    sl('fmx_feg_gain', 'Gain', ENG + FMX_PRE_OP.feg_gain, 'direct', 0, 255) +
-    sl('fmx_feg_tv', 'Time / Vel', ENG + FMX_PRE_OP.feg_time_vel, 'c64', -64, 63) +
-    sl('fmx_feg_dv', 'Depth / Vel', ENG + FMX_PRE_OP.feg_depth_vel, 'c64', -64, 63);
-
-  const kfBody =
-    sl('fmx_kf_tks', 'Time Key Scaling', ENG + FMX_PRE_OP.time_key_scaling, 'c64', -64, 63) +
-    midiRow('Center Key', ENG + FMX_PRE_OP.center_key) +
-    midiRow('Break Point 1', ENG + FMX_PRE_OP.break_point_1) +
-    midiRow('Break Point 2', ENG + FMX_PRE_OP.break_point_2) +
-    midiRow('Break Point 3', ENG + FMX_PRE_OP.break_point_3) +
-    midiRow('Break Point 4', ENG + FMX_PRE_OP.break_point_4) +
-    sl('fmx_kf_o1', 'Cutoff Offset 1', ENG + FMX_PRE_OP.cutoff_offset_1, 'c128', -128, 127) +
-    sl('fmx_kf_o2', 'Cutoff Offset 2', ENG + FMX_PRE_OP.cutoff_offset_2, 'c128', -128, 127) +
-    sl('fmx_kf_o3', 'Cutoff Offset 3', ENG + FMX_PRE_OP.cutoff_offset_3, 'c128', -128, 127) +
-    sl('fmx_kf_o4', 'Cutoff Offset 4', ENG + FMX_PRE_OP.cutoff_offset_4, 'c128', -128, 127);
-
+  const fltBody = espRows('FMX', R0, ['filter_type','filter_cutoff_frequency','filter_cutoff_vel_sensitivity',
+    'filter_resonance_width','resonance_vel_sensitivity','hpf_cutoff_frequency','distance','filter_gain']);
+  const fegTimeBody = espRows('FMX', R0, ['feg_hold_time','feg_attack_time','feg_decay_1_time','feg_decay_2_time','feg_release_time']);
+  const fegLvlBody = espRows('FMX', R0, ['feg_hold_level','feg_attack_level','feg_decay_1_level','feg_decay_2_level','feg_release_level']);
+  const fegDepBody = espRows('FMX', R0, ['feg_depth','feg_time_velocity_sensitivity_segment','feg_time_vel_sensitivity',
+    'feg_depth_vel_sensitivity','feg_depth_vel_curve','feg_time_key_follow','feg_time_key_follow_sensitivity_center_note']);
+  const kfBody = espRows('FMX', R0, ['filter_cutoff_key_follow','hpf_cutoff_key_follow']);
   return headline +
     sec('Filter', fltBody, { engine: 'FMX' }) +
-    sec('FEG Levels', fegLvlBody, { engine: 'FMX' }) +
     sec('FEG Times', fegTimeBody, { engine: 'FMX' }) +
+    sec('FEG Levels', fegLvlBody, { engine: 'FMX' }) +
+    sec('FEG Depth &amp; Scaling', fegDepBody, { engine: 'FMX' }) +
     sec('Key Follow', kfBody, { engine: 'FMX' });
 }
 
 function renderFMXLfo() {
-  const ENG = 12466 + partDelta(S.currentPart);
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
-    <h2>LFO</h2>
-    <div class="sub">Common LFO + 2nd LFO global settings</div>
+    <h2>2nd LFO</h2>
+    <div class="sub">FM-X 2nd LFO (the Part LFO is in Part Common)</div>
   </div>`;
-
-  const lfoBody = selRow('LFO Wave', ENG + FMX_PRE_OP.lfo_wave, FMX_LFO_WAVES) +
-    cbRow('Key On Reset', ENG + FMX_PRE_OP.key_on_reset);
-
-  const lfo2Body = cbRow('2nd LFO Extended', ENG + FMX_PRE_OP.second_lfo_extended) +
-    sl('fmx_l2s', '2nd LFO Speed', ENG + FMX_PRE_OP.second_lfo_wave_speed, 'direct', 0, 127);
-
+  const lfoBody = espRows('FMX', R0, ['2nd_lfo_wave','2nd_lfo_speed','lfo_speed_range','lfo_extended_speed',
+    '2nd_lfo_phase','2nd_lfo_delay_time','2nd_lfo_key_on_reset']);
+  const depthBody = espRows('FMX', R0, ['2nd_lfo_pitch_mod_depth','2nd_lfo_amp_mod_depth','2nd_lfo_filter_mod_depth']);
   return headline +
-    sec('Common LFO', lfoBody, { engine: 'FMX' }) +
-    sec('2nd LFO', lfo2Body, { engine: 'FMX' });
+    sec('2nd LFO', lfoBody, { engine: 'FMX' }) +
+    sec('2nd LFO Depth', depthBody, { engine: 'FMX' });
 }
 
 // ─── AN-X TABS ────────────────────────────────────────────────────
-
 function renderANXPart() {
-  const pd = partDelta(S.currentPart);
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
     <h2>Part Settings · Part ${S.currentPart}</h2>
-    <div class="sub">Pan, Unison, Voltage Drift</div>
+    <div class="sub">Pan, key on delay, unison, analog behaviour, noise</div>
   </div>`;
-
-  const panBody = sl('anx_apan', 'Alternate Pan', ANX_PRE_OSC.alternate_pan_anx + pd, 'c64', -64, 63) +
-    sl('anx_span', 'Scaling Pan', ANX_PRE_OSC.scaling_pan_anx + pd, 'c64', -64, 63);
-
-  const uniBody = selRow('Unison Voices', ANX_PRE_OSC.unison_voices + pd, ['1','2','4','6','8']) +
-    sl('anx_udet', 'Unison Detune', ANX_PRE_OSC.unison_detune + pd, 'direct', 0, 127) +
-    sl('anx_uspr', 'Unison Spread', ANX_PRE_OSC.unison_spread + pd, 'direct', 0, 127);
-
-  const analogBody = selRow('OSC Reset Mode', ANX_PRE_OSC.osc_reset_mode + pd, ANX_RESET_MODES) +
-    sl('anx_vdrift', 'Voltage Drift', ANX_PRE_OSC.voltage_drift + pd, 'direct', 0, 127) +
-    sl('anx_age', 'Ageing', ANX_PRE_OSC.ageing + pd, 'direct', 0, 255) +
-    cbRow('Part Key On Delay Sw', ANX_PRE_OSC.part_key_on_delay_sw + pd) +
-    cbRow('Part Half Damper Sw', ANX_PRE_OSC.part_half_damper_sw + pd);
-
-  const noiseBody = sl('anx_nt', 'Noise Tone', ANX_PRE_OSC.noise_tone + pd, 'direct', 0, 127) +
-    selRow('Noise Connect', ANX_PRE_OSC.noise_connect + pd, ANX_CONNECT);
-
   return headline +
-    sec('Pan', panBody, { engine: 'ANX' }) +
-    sec('Unison', uniBody, { engine: 'ANX' }) +
-    sec('Analog Behaviour', analogBody, { engine: 'ANX' }) +
-    sec('Noise', noiseBody, { engine: 'ANX' });
+    sec('Pan', espRows('ANX', R0, ['random_pan_depth','alternate_pan_depth','scaling_pan_depth']), { engine: 'ANX' }) +
+    sec('Key On Delay', espRows('ANX', R0, ['key_on_delay_time_length','key_on_delay_tempo_sync_switch','key_on_delay_note_length']), { engine: 'ANX' }) +
+    sec('Unison', espRows('ANX', R0, ['unison','unison_detune','unison_spread']), { engine: 'ANX' }) +
+    sec('Analog Behaviour', espRows('ANX', R0, ['osc_reset','voltage_drift','ageing']), { engine: 'ANX' }) +
+    sec('Noise', espRows('ANX', R0, ['noise_generator_tone','noise_generator_out_select','noise_out_level','noise_level_vel_sensitivity']), { engine: 'ANX' });
 }
 
 function renderANXOsc() {
   const o = S.currentSubElem;
-  const base = anxOscBase(o);
+  const base = anxOscBase(o);   // oscillator data start
+  const OS = ESPF.ANX_OSC;
 
-  // Overview table — all 3 OSCs at a glance
   let overviewRows = '';
   for (let i = 1; i <= 3; i++) {
     const b = anxOscBase(i);
-    const wf  = ANX_WAVES[S.perfBytes[b + ANX_OSC_OFF.waveform]] || '?';
-    const oct = ANX_OCTAVES[S.perfBytes[b + ANX_OSC_OFF.octave]] || '?';
-    const pw  = S.perfBytes[b + ANX_OSC_OFF.pulse_width] - 128;
-    const lvl = (S.perfBytes[b + ANX_OSC_OFF.out_level_lo] + S.perfBytes[b + ANX_OSC_OFF.out_level_lo + 1] * 256);
+    const wf  = ANX_WAVES[S.perfBytes[b + OS.oscillator_wave[0]]] || '?';
+    const oct = ANX_OCTAVES[S.perfBytes[b + OS.oscillator_octave[0]]] || '?';
+    const pw  = espDecode(OS.oscillator_pulse_width[2], S.perfBytes[b + OS.oscillator_pulse_width[0]]);
+    const lvl = u16le(S.perfBytes, b + OS.oscillator_out_level[0]);
     const active = i === o;
     overviewRows += `<tr class="op-row ${active?'active':''}" onclick="selectSubElem(${i})" title="Select OSC ${i}">
       <td class="op-label">OSC${i}</td>
       <td class="op-val">${wf}</td>
       <td class="op-val">${oct}</td>
-      <td class="op-val">${pw >= 0?'+'+pw:pw}</td>
-      <td><div class="op-bar-wrap"><div class="op-bar" style="width:${Math.round(Math.min(lvl,1023)/1023*100)}%"></div></div><span class="op-val">${lvl}</span></td>
+      <td class="op-val">${pw}%</td>
+      <td><div class="op-bar-wrap"><div class="op-bar" style="width:${Math.round(Math.min(lvl,511)/511*100)}%"></div></div><span class="op-val">${lvl}</span></td>
     </tr>`;
   }
   const overview = `<div class="section engine-ANX op-overview">
@@ -2543,171 +2366,84 @@ function renderANXOsc() {
     [{label:'OSC 1',n:1},{label:'OSC 2',n:2},{label:'OSC 3',n:3}],
     'engine-ANX'
   );
-
   const headline = `<div class="content-headline">
     <h2>Oscillator ${o}</h2>
-    <div class="sub">Base offset: <code>${base}</code> · Stride: 125 bytes · <span style="color:var(--acc)">editing OSC${o}</span></div>
+    <div class="sub">Data offset: <code>${base}</code> · Stride: 125 bytes · <span style="color:var(--acc)">editing OSC${o}</span></div>
   </div>`;
 
-  const baseBody = selRow('Waveform', base + ANX_OSC_OFF.waveform, ANX_WAVES) +
-    selRow('Octave', base + ANX_OSC_OFF.octave, ANX_OCTAVES) +
-    sl16('anx_pitch_'+o, 'Pitch (cents)', base + ANX_OSC_OFF.pitch_lo, 'c256', -1024, 1023) +
-    sl('anx_pw_'+o, 'Pulse Width', base + ANX_OSC_OFF.pulse_width, 'c128', -128, 127) +
-    sl('anx_pwv_'+o, 'PW / Vel', base + ANX_OSC_OFF.pulse_width_vel, 'direct', 0, 127) +
-    sl('anx_ws_'+o, 'Wave Shaper', base + ANX_OSC_OFF.wave_shaper, 'direct', 0, 127) +
-    sl('anx_wsv_'+o, 'Shaper / Vel', base + ANX_OSC_OFF.wave_shaper_vel, 'direct', 0, 127);
-
-  const modBody = sl('anx_peg_'+o, 'PEG Depth', base + ANX_OSC_OFF.peg_depth_lo, 'direct', 0, 255) +
-    sl('anx_pegv_'+o, 'PEG / Vel', base + ANX_OSC_OFF.peg_depth_vel, 'direct', 0, 127) +
-    sl('anx_plfo_'+o, 'Pitch LFO Depth', base + ANX_OSC_OFF.pitch_lfo_depth_lo, 'direct', 0, 255) +
-    sl('anx_pwed_'+o, 'PW EG Depth', base + ANX_OSC_OFF.pulse_width_eg_depth, 'c128', -128, 127) +
-    sl('anx_pwld_'+o, 'PW LFO Depth', base + ANX_OSC_OFF.pulse_width_lfo_depth, 'c128', -128, 127) +
-    sl('anx_seg_'+o, 'Shaper EG Depth', base + ANX_OSC_OFF.shaper_eg_depth, 'c128', -128, 127) +
-    sl('anx_slfo_'+o, 'Shaper LFO Depth', base + ANX_OSC_OFF.shaper_lfo_depth, 'c128', -128, 127);
-
-  const syncBody = sl('anx_sp_'+o, 'Sync Pitch', base + ANX_OSC_OFF.sync_pitch, 'direct', 0, 127) +
-    sl('anx_spv_'+o, 'Sync / Vel', base + ANX_OSC_OFF.sync_vel, 'direct', 0, 127) +
-    sl('anx_seg2_'+o, 'Sync EG Depth', base + ANX_OSC_OFF.sync_eg_depth, 'direct', 0, 127) +
-    sl('anx_sld_'+o, 'Sync LFO Depth', base + ANX_OSC_OFF.sync_lfo_depth, 'direct', 0, 127) +
-    sl('anx_rm_'+o, 'Ring Mod', base + ANX_OSC_OFF.ring_mod, 'direct', 0, 127) +
-    sl('anx_fmv_'+o, 'FM Level / Vel', base + ANX_OSC_OFF.fm_level_vel, 'direct', 0, 127);
-
-  const ampBody = sl16('anx_lvl_'+o, 'Output Level', base + ANX_OSC_OFF.out_level_lo, 'direct', 0, 1023) +
-    sl('anx_lvlv_'+o, 'Output / Vel', base + ANX_OSC_OFF.out_level_vel, 'direct', 0, 127) +
-    cbRow('Key On Reset', base + ANX_OSC_OFF.key_on_reset);
-
-  const egBody = sl('anx_egA_'+o, 'Attack', base + ANX_OSC_OFF.eg_attack, 'direct', 0, 255) +
-    sl('anx_egD_'+o, 'Decay', base + ANX_OSC_OFF.eg_decay, 'direct', 0, 255) +
-    sl('anx_egS_'+o, 'Sustain', base + ANX_OSC_OFF.eg_sustain, 'direct', 0, 255) +
-    sl('anx_egR_'+o, 'Release', base + ANX_OSC_OFF.eg_release, 'direct', 0, 255);
-
   return overview + oscSelector + headline +
-    sec('Modulation Depths', modBody, { engine: 'ANX' }) +
-    sec('Self Sync &amp; Ring Mod', syncBody, { engine: 'ANX' }) +
-    sec('Output', ampBody, { engine: 'ANX' }) +
-    sec('OSC EG', egBody, { engine: 'ANX' });
+    sec('Oscillator', espRows('ANX_OSC', base, ['oscillator_wave','oscillator_octave','oscillator_pitch',
+      'oscillator_pitch_eg_depth','peg_depth_vel_sensitivity','oscillator_pitch_lfo_depth']), { engine: 'ANX' }) +
+    sec('Self Sync', espRows('ANX_OSC', base, ['oscillator_self_sync_pitch','sync_pitch_vel_sensitivity',
+      'osc_self_sync_eg_depth','osc_self_sync_lfo_depth']), { engine: 'ANX' }) +
+    sec('Pulse Width', espRows('ANX_OSC', base, ['oscillator_pulse_width','pulse_width_vel_sensitivity',
+      'osc_pulse_width_eg_depth','osc_pulse_width_lfo_depth']), { engine: 'ANX' }) +
+    sec('Wave Shaper', espRows('ANX_OSC', base, ['oscillator_wave_shaper','wave_shaper_vel_sensitivity',
+      'osc_wave_shaper_eg_depth','osc_wave_shaper_lfo_depth']), { engine: 'ANX' }) +
+    sec('FM &amp; Ring', espRows('ANX_OSC', base, ['oscillator_fm_level','osc_fm_level_vel_sensitivity',
+      'oscillator_ring_level','ring_level_vel_sensitivity']), { engine: 'ANX' }) +
+    sec('Output', espRows('ANX_OSC', base, ['oscillator_out_select','oscillator_out_invert_enable',
+      'oscillator_out_level','osc_out_level_vel_sensitivity']), { engine: 'ANX' }) +
+    sec('OSC EG', espRows('ANX_OSC', base, ['oscillator_eg_attack_time','oscillator_eg_decay_time',
+      'oscillator_eg_sustain_level','oscillator_eg_release_time']), { engine: 'ANX' }) +
+    sec('OSC LFO', espRows('ANX_OSC', base, ['oscillator_lfo_wave','oscillator_lfo_speed','oscillator_lfo_key_on_reset',
+      'oscillator_lfo_phase','oscillator_lfo_delay_time','oscillator_lfo_fade_in_time']), { engine: 'ANX' });
 }
 
 function renderANXFilters() {
   const headline = `<div class="content-headline">
     <h2>Filters</h2>
-    <div class="sub">Filter 1 + Filter 2 (parallel)</div>
+    <div class="sub">Filter 1 + Filter 2</div>
   </div>`;
-
-  function filterBlock(F, n) {
-    const flt = sl16(`anx_fc${n}`, 'Cutoff', F.cutoff_lo, 'direct', 0, 1023) +
-      sl(`anx_fcv${n}`, 'Cutoff / Vel', F.cutoff_vel, 'c64', -64, 63) +
-      sl16(`anx_fed${n}`, 'FEG Depth', F.feg_depth_lo, 'direct', 0, 1023) +
-      sl(`anx_fedv${n}`, 'FEG / Vel', F.feg_depth_vel, 'direct', 0, 127) +
-      sl16(`anx_fld${n}`, 'LFO Depth', F.lfo_depth_lo, 'direct', 0, 1023) +
-      sl(`anx_fck${n}`, 'Cutoff / Key', F.cutoff_key, 'direct', 0, 127) +
-      sl(`anx_fres${n}`, 'Resonance', F.resonance, 'direct', 0, 127) +
-      sl(`anx_fresv${n}`, 'Reso / Vel', F.resonance_vel, 'direct', 0, 127) +
-      sl(`anx_fdr${n}`, 'Drive', F.drive, 'direct', 0, 127) +
-      sl(`anx_fdrv${n}`, 'Drive / Vel', F.drive_vel, 'direct', 0, 127) +
-      sl(`anx_flv${n}`, 'Output Level', F.out_level, 'c64', -64, 63);
-    return selRow('Type', F.type, ANX_FILTER_TYPES) + flt;
-  }
-
+  const keys = Object.keys(ESPF.ANX_FILTER);
+  const d = engDelta(S.currentPart);
   return headline +
-    sec('Filter 1', filterBlock(ANX_FILTER1, 1), { engine: 'ANX', badge: 'abs 13005' }) +
-    sec('Filter 2', filterBlock(ANX_FILTER2, 2), { engine: 'ANX', badge: 'abs 13082' });
+    sec('Filter 1', espRows('ANX_FILTER', ANX_FILTER_BASES[1] + d, keys), { engine: 'ANX', badge: 'data ' + (ANX_FILTER_BASES[1] + d) }) +
+    sec('Filter 2', espRows('ANX_FILTER', ANX_FILTER_BASES[2] + d, keys), { engine: 'ANX', badge: 'data ' + (ANX_FILTER_BASES[2] + d) });
 }
 
 function renderANXEnvelopes() {
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
-    <h2>Envelopes</h2>
-    <div class="sub">Filter EG and Amp AEG</div>
+    <h2>Envelopes &amp; Amplitude</h2>
+    <div class="sub">Pitch EG, Filter EG, amplitude and Amplitude EG</div>
   </div>`;
-
-  const fegBody = sl('anx_fegA', 'Attack', ANX_PRE_OSC.feg_attack, 'direct', 0, 255) +
-    sl('anx_fegD', 'Decay', ANX_PRE_OSC.feg_decay, 'direct', 0, 255) +
-    sl('anx_fegS', 'Sustain', ANX_PRE_OSC.feg_sustain, 'direct', 0, 255) +
-    sl('anx_fegR', 'Release', ANX_PRE_OSC.feg_release, 'direct', 0, 255) +
-    sl('anx_fegTV', 'Time / Vel', ANX_PRE_OSC.feg_time_vel, 'direct', 0, 127);
-
-  const ampBody = sl16('anx_amplvl', 'Level', ANX_PRE_OSC.amp_level, 'direct', 0, 1023) +
-    sl('anx_amplv', 'Level / Vel', ANX_PRE_OSC.amp_level_vel, 'direct', 0, 127) +
-    sl('anx_ampdr', 'Drive', ANX_PRE_OSC.amp_drive, 'direct', 0, 127) +
-    sl('anx_amplfo', 'LFO Depth', ANX_PRE_OSC.amp_lfo_depth, 'c128', -128, 127);
-
-  const aegBody = sl('anx_aegA', 'Attack', ANX_PRE_OSC.amp_aeg_attack, 'direct', 0, 255) +
-    sl('anx_aegD', 'Decay', ANX_PRE_OSC.amp_aeg_decay, 'direct', 0, 255) +
-    sl16('anx_aegS', 'Sustain', ANX_PRE_OSC.amp_aeg_sustain_lo, 'direct', 0, 1023) +
-    sl('anx_aegR', 'Release', ANX_PRE_OSC.amp_aeg_release, 'direct', 0, 255) +
-    sl('anx_aegTV', 'Time / Vel', ANX_PRE_OSC.amp_aeg_time_vel, 'direct', 0, 127);
-
   return headline +
-    sec('Filter EG (FEG)', fegBody, { engine: 'ANX' }) +
-    sec('Amplifier', ampBody, { engine: 'ANX' }) +
-    sec('Amp AEG', aegBody, { engine: 'ANX' });
+    sec('Pitch EG', espRows('ANX', R0, ['pitch_eg_attack_time','pitch_eg_decay_time','pitch_eg_sustain_level',
+      'pitch_eg_release_time','peg_time_vel_sensitivity']), { engine: 'ANX' }) +
+    sec('Filter EG (FEG)', espRows('ANX', R0, ['feg_attack_time','feg_decay_time','feg_sustain_level',
+      'feg_release_time','feg_time_vel_sensitivity']), { engine: 'ANX' }) +
+    sec('Amplitude', espRows('ANX', R0, ['amplitude_level','amp_level_vel_sensitivity','amplitude_level_lfo_depth',
+      'amplitude_level_key_follow','amplitude_saturator_drive']), { engine: 'ANX' }) +
+    sec('Amplitude EG (AEG)', espRows('ANX', R0, ['amplitude_eg_attack_time','amplitude_eg_decay_time',
+      'amplitude_eg_sustain_level','amplitude_eg_release_time','aeg_time_vel_sensitivity']), { engine: 'ANX' });
 }
 
 function renderANXLfo() {
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
     <h2>LFOs</h2>
-    <div class="sub">Four independent LFO systems</div>
+    <div class="sub">Pitch, Filter, Amplitude and Modifier LFO</div>
   </div>`;
-
-  function lfoBlock(prefix, wave_abs, speed_abs, phase_abs, delay_abs, fadein_abs) {
-    return selRow('Wave', wave_abs, ANX_LFO_WAVES) +
-      sl16(prefix+'_sp', 'Speed', speed_abs, 'direct', 0, 1023) +
-      sl(prefix+'_ph', 'Phase (16-step)', phase_abs, 'direct', 0, 15) +
-      sl(prefix+'_dl', 'Delay', delay_abs, 'direct', 0, 127) +
-      sl(prefix+'_fi', 'Fade In', fadein_abs, 'direct', 0, 127);
-  }
-
-  // Pitch LFO (Triangle default, no wave at PRE_OSC — uses default)
-  // Filter LFO
-  const fltLfo = lfoBlock('anx_flfo',
-    ANX_PRE_OSC.filter_lfo_wave, ANX_PRE_OSC.filter_lfo_speed_lo,
-    ANX_PRE_OSC.filter_lfo_phase, ANX_PRE_OSC.filter_lfo_delay, ANX_PRE_OSC.filter_lfo_fadein);
-
-  // Amp LFO
-  const ampLfo = lfoBlock('anx_alfo',
-    ANX_PRE_OSC.amp_lfo_wave, ANX_PRE_OSC.amp_lfo_speed_lo,
-    ANX_PRE_OSC.amp_lfo_phase, ANX_PRE_OSC.amp_lfo_delay, ANX_PRE_OSC.amp_lfo_fadein);
-
-  // Pitch LFO (no Wave control in pre-OSC; only speed + phase + delay + fadein)
-  const pitchLfo = sl16('anx_plfo_sp', 'Speed', ANX_PRE_OSC.pitch_lfo_speed_lo, 'direct', 0, 1023) +
-    sl('anx_plfo_ph', 'Phase (16-step)', ANX_PRE_OSC.pitch_lfo_phase, 'direct', 0, 15) +
-    sl('anx_plfo_dl', 'Delay', ANX_PRE_OSC.pitch_lfo_delay, 'direct', 0, 127) +
-    sl('anx_plfo_fi', 'Fade In', ANX_PRE_OSC.pitch_lfo_fadein, 'direct', 0, 127);
-
-  // Mod LFO (in modifier block)
-  const modLfo = selRow('Wave', ANX_MOD_LFO.wave, ANX_LFO_WAVES) +
-    sl16('anx_mlfo_sp', 'Speed', ANX_MOD_LFO.speed_lo, 'direct', 0, 1023) +
-    sl('anx_mlfo_dl', 'Delay', ANX_MOD_LFO.delay, 'direct', 0, 127) +
-    sl('anx_mlfo_fi', 'Fade In', ANX_MOD_LFO.fadein, 'direct', 0, 127);
-
+  const lfo = p => espRows('ANX', R0, [p+'_wave', p+'_speed', p+'_key_on_reset', p+'_phase', p+'_delay_time', p+'_fade_in_time']);
   return headline +
-    sec('Pitch LFO', pitchLfo, { engine: 'ANX' }) +
-    sec('Filter LFO', fltLfo, { engine: 'ANX' }) +
-    sec('Amp LFO', ampLfo, { engine: 'ANX' }) +
-    sec('Mod LFO', modLfo, { engine: 'ANX' });
+    sec('Pitch LFO', lfo('pitch_lfo'), { engine: 'ANX' }) +
+    sec('Filter LFO', lfo('filter_lfo'), { engine: 'ANX' }) +
+    sec('Amplitude LFO', lfo('amplitude_lfo'), { engine: 'ANX' }) +
+    sec('Modifier LFO', lfo('modifier_lfo'), { engine: 'ANX' });
 }
 
 function renderANXModifier() {
+  const R0 = engRel0();
   const headline = `<div class="content-headline">
     <h2>Wave Folder &amp; Modifier EG</h2>
-    <div class="sub">Wave folding distortion + modifier envelope</div>
+    <div class="sub">Wave folding + modifier envelope</div>
   </div>`;
-
-  const wfBody = sl('anx_wf_amt', 'Amount', ANX_WAVEFOLDER.amount, 'direct', 0, 127) +
-    sl('anx_wf_vel', 'Folder / Vel', ANX_WAVEFOLDER.vel, 'direct', 0, 127) +
-    sl('anx_wf_egd', 'EG Depth', ANX_WAVEFOLDER.eg_depth, 'c128', -128, 127) +
-    sl('anx_wf_lfo', 'LFO Depth', ANX_WAVEFOLDER.modlfo_depth, 'c128', -128, 127) +
-    sl('anx_wf_tex', 'Texture', ANX_WAVEFOLDER.texture, 'c128', -128, 127) +
-    selRow('Type', ANX_WAVEFOLDER.type, ['Soft','Hard']);
-
-  const modEgBody = sl('anx_me_A', 'Attack', ANX_MOD_EG.attack, 'direct', 0, 255) +
-    sl('anx_me_D', 'Decay', ANX_MOD_EG.decay, 'direct', 0, 255) +
-    sl('anx_me_S', 'Sustain', ANX_MOD_EG.sustain, 'direct', 0, 255) +
-    sl('anx_me_R', 'Release', ANX_MOD_EG.release, 'direct', 0, 255);
-
   return headline +
-    sec('Wave Folder', wfBody, { engine: 'ANX' }) +
-    sec('Modifier EG', modEgBody, { engine: 'ANX' });
+    sec('Wave Folder', espRows('ANX', R0, ['modifier_wave_folder','wave_folder_vel_sensitivity','wave_folder_eg_depth',
+      'wave_folder_lfo_depth','wave_folder_texture','modifier_wave_folder_type']), { engine: 'ANX' }) +
+    sec('Modifier EG', espRows('ANX', R0, ['modifier_eg_attack_time','modifier_eg_decay_time',
+      'modifier_eg_sustain_level','modifier_eg_release_time','mod_eg_time_vel_sensitivity']), { engine: 'ANX' });
 }
 
 // ─── DRUM TABS ────────────────────────────────────────────────────
@@ -2736,10 +2472,10 @@ function renderDrumPart() {
   const fltBody = sl('drum_cut', 'Filter Cutoff', DPC.drumPartFilterCutoff, 'c64', -64, 63) +
     sl('drum_res', 'Filter Resonance', DPC.drumPartResonance, 'c64', -64, 63);
 
-  const aegBody = sl('drum_fA', 'Attack', DPC.drumPartFilterAegAttack, 'c64', -64, 63) +
-    sl('drum_fD', 'Decay', DPC.drumPartFilterAegDecay, 'c64', -64, 63) +
-    sl('drum_fS', 'Sustain', DPC.drumPartFilterAegSustain, 'c64', -64, 63) +
-    sl('drum_fR', 'Release', DPC.drumPartFilterAegRelease, 'c64', -64, 63);
+  const aegBody = sl('drum_fA', 'Attack', DPC.drumPartAegAttack, 'c64', -64, 63) +
+    sl('drum_fD', 'Decay', DPC.drumPartAegDecay, 'c64', -64, 63) +
+    sl('drum_fS', 'Sustain', DPC.drumPartAegSustain, 'c64', -64, 63) +
+    sl('drum_fR', 'Release', DPC.drumPartAegRelease, 'c64', -64, 63);
 
   const pitchBody = sl('drum_pbu', 'PB Upper', DPC.drumPitchBendUpper, 'c64', -64, 63) +
     sl('drum_pbl', 'PB Lower', DPC.drumPitchBendLower, 'c64', -64, 63) +
@@ -2752,7 +2488,7 @@ function renderDrumPart() {
     sec('Mix', mixBody, { engine: 'Drum' }) +
     sec('Note / Velocity Limits', limitBody, { engine: 'Drum' }) +
     sec('Filter', fltBody, { engine: 'Drum' }) +
-    sec('Filter AEG (Part)', aegBody, { engine: 'Drum', badge: 'abs 6849-6855' }) +
+    sec('AEG Offset (Part)', aegBody, { engine: 'Drum', badge: 'Part rel 148-154' }) +
     sec('Pitch', pitchBody, { engine: 'Drum' }) +
     sec('Toggles', togglesBody, { engine: 'Drum' });
 }
@@ -2771,7 +2507,7 @@ function renderDrumKey() {
     cbRow('Receive Note Off', base + DRUM_KEY.drumKeyRcvNoteOff) +
     selRow('Assign Mode', base + DRUM_KEY.drumKeyAssignMode, DRUM_ASSIGN_MODES) +
     selRow('Group', base + DRUM_KEY.drumKeyGroup, DRUM_GROUPS) +
-    sl16('drum_wf_'+k, 'Waveform Number', base + DRUM_KEY.drumKeyWaveformNumber, 'direct', 0, 65535) +
+    sl16('drum_wf_'+k, 'Waveform Number', base + DRUM_KEY.drumKeyWaveformNumber, 'direct', 0, 7679) +
     selRow('Connect', base + DRUM_KEY.drumKeyConnect, DRUM_CONNECT);
 
   const ampBody = sl('drum_lvl_'+k, 'Level', base + DRUM_KEY.drumKeyLevel, 'direct', 0, 127) +
@@ -2795,9 +2531,9 @@ function renderDrumKey() {
     sl16('drum_hp_'+k, 'HPF Cutoff', base + DRUM_KEY.drumKeyHpfCutoff, 'direct', 0, 1023);
 
   const eqBody = selRow('EQ Type', base + DRUM_KEY.drumKeyEqType, DRUM_EQ_TYPES) +
-    sl('drum_lf_'+k, 'Low Freq', base + DRUM_KEY.drumKeyEqLowFreq, 'direct', 0, 127) +
-    sl('drum_lg_'+k, 'Low Gain', base + DRUM_KEY.drumKeyEqLowGain, 'c64', -64, 63) +
-    sl('drum_hf_'+k, 'High Freq', base + DRUM_KEY.drumKeyEqHiFreq, 'direct', 0, 255) +
+    sl('drum_lf_'+k, 'Low Freq', base + DRUM_KEY.drumKeyEqLowFreq, 'direct', 0, 255) +
+    sl('drum_lg_'+k, 'Low Gain (raw −32..+32 = ±12 dB)', base + DRUM_KEY.drumKeyEqLowGain, 'c64', -32, 32) +
+    sl('drum_hf_'+k, 'High Freq', base + DRUM_KEY.drumKeyEqHiFreq, 'direct', 131, 241) +
     sl('drum_hg_'+k, 'High Gain', base + DRUM_KEY.drumKeyEqHiGain, 'c64', -64, 63);
 
   return headline +
@@ -2919,9 +2655,10 @@ function selectPerf(idx) {
   S.deltas = new Map();
   perf.edited = false;
 
-  // Compute part count and per-part engines (v5.4)
+  // Part count and per-part engines from the engine pool
   S.numParts = (perf.bytes.length > 6695 && perf.bytes[6695] > 0 && perf.bytes[6695] <= 16)
     ? perf.bytes[6695] : 1;
+  S.engineBlocks = engineBlocks(perf.bytes);
   S.partEngines = detectPartEngines(perf.bytes, S.numParts, perf.epfmBits ?? null);
   S.engine = S.partEngines[1] || 'AWM2';
   perf.engine = S.engine;

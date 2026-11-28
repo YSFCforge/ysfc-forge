@@ -61,19 +61,21 @@ from .arpeggios import ARPEGGIOS, get_arp_name, get_arpeggio
 from .performances import PERFORMANCES, get_performance_name, get_performance
 from .fmx import FMX_ALGORITHM_COUNT, FMX_ALGORITHMS, get_algorithm_label
 
-# Engine enums — uppdaterat efter skärmdump-genomgång
+# Engine enums (ESP-uppmätta värden)
 from .engine_enums import (
     # AN-X
-    ANX_OSC_WAVEFORMS,
-    ANX_FILTER_TYPES, ANX_FILTER_TYPE1, ANX_FILTER_TYPE2,
-    ANX_LFO_SHAPES,
+    ANX_OSC_WAVEFORMS, ANX_OSC_OCTAVES,
+    ANX_FILTER_TYPES, ANX_FILTER_TYPE1, ANX_FILTER_TYPE2, ANX_FILTER_CUTOFF_KEY_FOLLOW,
+    ANX_ENGINE_LFO_WAVES, ANX_OSC_RESET, ANX_UNISON, ANX_OUT_SELECT,
+    ANX_LFO_SHAPES, PART_LFO_WAVES,
     ANX_FOLDER_TYPES, ANX_MODIFIER_WAVES,
     # AWM2
-    AWM2_FILTER_TYPES,
+    FILTER_TYPES_M, AWM2_FILTER_TYPES, AWM2_ELEMENT_EQ_TYPES,
     AWM2_ELEMENT_LFO_WAVES, AWM2_PART_LFO_WAVES, AWM2_LFO_WAVES,
     AWM2_ELEMENT_SWITCH,
     # FM-X
-    FMX_SPECTRAL_FORM, FMX_OP_SWITCH,
+    FMX_SPECTRAL_FORM, FMX_OP_SWITCH, FMX_FILTER_TYPES, FMX_2ND_LFO_WAVES,
+    FMX_PEG_DEPTH, FMX_LEVEL_SCALING_CURVES,
     # Drum
     DRUM_KEY_RECEIVE_NOTE, DRUM_KEY_REVERSE, DRUM_KEY_SWITCH,
     # CA
@@ -88,7 +90,7 @@ from .engine_enums import (
 )
 
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 __all__ = [
     # Modules
     'fx_types', 'fx_presets', 'fx_parameters', 'fx_tables',

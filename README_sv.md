@@ -9,7 +9,7 @@
 
 **Webbläsarbaserade open-source-verktyg för Yamaha MODX M / ESP Plugin / MONTAGE M performancefiler.**
 
-MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från grunden genom binäranalys av Yamahas odokumenterade filformat. Library Builder innehåller även experimentellt import-/konverteringsstöd för valda legacy MONTAGE/MODX `.X7L` / `.X8L`-performances och MONTAGE M `.X2L`-liknande short-layout-bibliotek.
+MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från grunden genom binäranalys av Yamahas odokumenterade filformat. Library Builder innehåller även experimentellt import-/konverteringsstöd för valda legacy MONTAGE/MODX `.X7L` / `.X8L`-performances och MONTAGE M `.X2L`-liknande bibliotek.
 
 Öppna HTML-filerna i vilken modern webbläsare som helst — ingen installation, ingen molnuppladdning, allt körs lokalt.
 
@@ -48,7 +48,7 @@ MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från 
 
 ### Sammanfoga performances
 
-1. Ladda ner [`tools/ysfc_forge_performance_merger_v1_23.html`](tools/ysfc_forge_performance_merger_v1_23.html)
+1. Ladda ner [`tools/ysfc_forge_performance_merger_v1_24.html`](tools/ysfc_forge_performance_merger_v1_24.html)
 2. Öppna filen i din webbläsare
 3. Dra och släpp `.Y2L`- eller `.Y2U`-filer
 4. Markera de performances du vill ha
@@ -57,7 +57,7 @@ MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från 
 
 ### Sammanfoga performances inklusive beroenden
 
-1. Ladda ner [`tools/ysfc_forge_library_builder_v15_92.html`](tools/ysfc_forge_library_builder_v15_92.html)
+1. Ladda ner [`tools/ysfc_forge_library_builder_v15_93.html`](tools/ysfc_forge_library_builder_v15_93.html)
 2. Öppna filen i din webbläsare
 3. Dra och släpp `.Y2L`- eller `.Y2U`-filer
 4. Markera de performances du vill ha
@@ -66,7 +66,7 @@ MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från 
 
 ### Redigera en performance
 
-1. Ladda ner [`tools/ysfc_forge_performance_editor_v5_6.html`](tools/ysfc_forge_performance_editor_v5_6.html)
+1. Ladda ner [`tools/ysfc_forge_performance_editor_v5_7.html`](tools/ysfc_forge_performance_editor_v5_7.html)
 2. Öppna filen i din webbläsare
 3. Klicka på **Open Y2L** och välj en fil
 4. Justera parametrar med reglage
@@ -74,7 +74,7 @@ MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från 
 
 ### Konvertera Yamaha sysex till Y2L
 
-1. Ladda ner [`tools/ysfc_forge_sysex_converter_v1_73.html`](tools/ysfc_forge_sysex_converter_v1_73.html)
+1. Ladda ner [`tools/ysfc_forge_sysex_converter_v1_74.html`](tools/ysfc_forge_sysex_converter_v1_74.html)
 2. Dra in en eller flera Soundmondo `.syx`.
 3. Kontrollera detekterad plattform, engines, Parts och dependency-varningar.
 4. Ladda vid behov en companion `.Y2L` / `.Y2U` för externa waveform-dependencies.
@@ -89,10 +89,10 @@ MODX M / MONTAGE M-verktygen för `.Y2L` / `.Y2U` är reverse-engineerade från 
 
 |Verktyg|Vad det gör|
 |-|-|
-|[**Performance Merger**](tools/ysfc_forge_performance_merger_v1_23.html)|Sammanfoga performances från flera Y2L/Y2U-filer|
-|[**Library Builder**](tools/ysfc_forge_library_builder_v15_92.html)|Sammanfoga valda performances och beroenden från Y2L/Y2U, med experimentellt stöd för legacy X7L/X8L och X2L-liknande import|
-|[**Performance Editor**](tools/ysfc_forge_performance_editor_v5_6.html)|Redigera FM-X, AWM2 och AN-X-parametrar i webbläsaren|
-|[**Sysex Converter**](tools/ysfc_forge_sysex_converter_v1_73.html)|ConKonvertera Yamaha sysex filer till Y2L|
+|[**Performance Merger**](tools/ysfc_forge_performance_merger_v1_24.html)|Sammanfoga performances från flera Y2L/Y2U-filer|
+|[**Library Builder**](tools/ysfc_forge_library_builder_v15_93.html)|Sammanfoga valda performances och beroenden från Y2L/Y2U, med experimentellt stöd för legacy X7L/X8L och X2L-liknande import|
+|[**Performance Editor**](tools/ysfc_forge_performance_editor_v5_7.html)|Redigera FM-X, AWM2 och AN-X-parametrar i webbläsaren|
+|[**Sysex Converter**](tools/ysfc_forge_sysex_converter_v1_74.html)|ConKonvertera Yamaha sysex filer till Y2L|
 
 ### Experimentella / extra verktyg
 
@@ -169,6 +169,7 @@ Se [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md) för detaljerad 
 |[`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md)|Metodik, täckningstabeller, tekniska detaljer|
 |[`docs/YSFC_FORGE_REFERENCE.md`](docs/YSFC_FORGE_REFERENCE.md)|Kompakt referensmanual|
 |[`docs/YSFC_FORGE_FULL_CONTEXT.md`](docs/YSFC_FORGE_FULL_CONTEXT.md)|Komplett teknisk referens (alla fältpositioner, evidens)|
+|[`docs/ESP_ENGINE_REFERENCE_sv.md`](docs/ESP_ENGINE_REFERENCE_sv.md)|Block- och bytepositioner för AWM2, Drum, FM-X och AN-X (MODX M / MONTAGE M / ESP), med [`ESP_VERIFIED_BYTE_MAP.csv`](docs/ESP_VERIFIED_BYTE_MAP.csv) och [`serializer/esp_layout.py`](serializer/esp_layout.py)|
 |[`serializer/ysfc_serializer.py`](serializer/ysfc_serializer.py)|Python-parameterkonstanter — användbart om du vill bygga egna verktyg|
 
 ### Verifieringsnivåer

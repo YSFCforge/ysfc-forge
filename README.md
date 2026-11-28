@@ -9,7 +9,7 @@
 
 **Open-source browser-based tools for Yamaha MODX M / ESP Plugin / MONTAGE M performance files.**
 
-The MODX M / MONTAGE M `.Y2L` / `.Y2U` tooling is reverse-engineered from scratch through binary analysis of Yamaha's undocumented file format. The Library Builder also includes experimental import/conversion support for selected legacy MONTAGE/MODX `.X7L` / `.X8L` Performances and MONTAGE M `.X2L`-style short-layout libraries.
+The MODX M / MONTAGE M `.Y2L` / `.Y2U` tooling is reverse-engineered from scratch through binary analysis of Yamaha's undocumented file format. The Library Builder also includes experimental import/conversion support for selected legacy MONTAGE/MODX `.X7L` / `.X8L` Performances and MONTAGE M `.X2L`-style libraries.
 
 Open the HTML files in any modern browser — no installation, no cloud upload, everything runs locally.
 
@@ -48,7 +48,7 @@ Open the HTML files in any modern browser — no installation, no cloud upload, 
 
 ### Merge performances
 
-1. Download [`tools/ysfc_forge_performance_merger_v1_23.html`](tools/ysfc_forge_performance_merger_v1_23.html)
+1. Download [`tools/ysfc_forge_performance_merger_v1_24.html`](tools/ysfc_forge_performance_merger_v1_24.html)
 2. Open it in your browser
 3. Drag and drop `.Y2L` or `.Y2U` files
 4. Select the performances you want
@@ -57,7 +57,7 @@ Open the HTML files in any modern browser — no installation, no cloud upload, 
 
 ### Merge performances including dependencies
 
-1. Download [`tools/ysfc_forge_library_builder_v15_92.html`](tools/ysfc_forge_library_builder_v15_92.html)
+1. Download [`tools/ysfc_forge_library_builder_v15_93.html`](tools/ysfc_forge_library_builder_v15_93.html)
 2. Open it in your browser
 3. Drag and drop `.Y2L` or `.Y2U` files
 4. Select the performances you want
@@ -66,7 +66,7 @@ Open the HTML files in any modern browser — no installation, no cloud upload, 
 
 ### Edit a performance
 
-1. Download [`tools/ysfc_forge_performance_editor_v5_6.html`](tools/ysfc_forge_performance_editor_v5_6.html)
+1. Download [`tools/ysfc_forge_performance_editor_v5_7.html`](tools/ysfc_forge_performance_editor_v5_7.html)
 2. Open it in your browser
 3. Click **Open Y2L** and choose a file
 4. Adjust parameters with sliders
@@ -74,7 +74,7 @@ Open the HTML files in any modern browser — no installation, no cloud upload, 
 
 ### Convert Yamaha sysex to Y2L
 
-1. Download [`tools/ysfc_forge_sysex_converter_v1_73.html`](tools/ysfc_forge_sysex_converter_v1_73.html)
+1. Download [`tools/ysfc_forge_sysex_converter_v1_74.html`](tools/ysfc_forge_sysex_converter_v1_74.html)
 2. Drag one or more Soundmondo `.syx` files onto the import area.
 3. Review detected platform, engines, Parts and dependency warnings.
 4. Optionally load a companion `.Y2L` / `.Y2U` when external waveform dependencies must be resolved.
@@ -89,10 +89,10 @@ Open the HTML files in any modern browser — no installation, no cloud upload, 
 
 |Tool|What it does|
 |-|-|
-|[**Performance Merger**](tools/ysfc_forge_performance_merger_v1_23.html)|Merge performances from multiple Y2L/Y2U files|
-|[**Library Builder**](tools/ysfc_forge_library_builder_v15_92.html)|Merge selected Performances and dependencies from Y2L/Y2U, with experimental legacy X7L/X8L and X2L-style import support|
-|[**Performance Editor**](tools/ysfc_forge_performance_editor_v5_6.html)|Edit FM-X, AWM2 and AN-X parameters in the browser|
-|[**Sysex Converter**](tools/ysfc_forge_sysex_converter_v1_73.html)|Convert Yamaha sysex files to Y2L|
+|[**Performance Merger**](tools/ysfc_forge_performance_merger_v1_24.html)|Merge performances from multiple Y2L/Y2U files|
+|[**Library Builder**](tools/ysfc_forge_library_builder_v15_93.html)|Merge selected Performances and dependencies from Y2L/Y2U, with experimental legacy X7L/X8L and X2L-style import support|
+|[**Performance Editor**](tools/ysfc_forge_performance_editor_v5_7.html)|Edit FM-X, AWM2 and AN-X parameters in the browser|
+|[**Sysex Converter**](tools/ysfc_forge_sysex_converter_v1_74.html)|Convert Yamaha sysex files to Y2L|
 
 ### Experimental / Extra Tools
 
@@ -169,6 +169,7 @@ See [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md) for detailed me
 |[`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md)|Methodology, coverage tables, technical highlights|
 |[`docs/YSFC_FORGE_REFERENCE.md`](docs/YSFC_FORGE_REFERENCE.md)|Compact reference manual|
 |[`docs/YSFC_FORGE_FULL_CONTEXT.md`](docs/YSFC_FORGE_FULL_CONTEXT.md)|Complete technical reference (all field positions, evidence)|
+|[`docs/ESP_ENGINE_REFERENCE.md`](docs/ESP_ENGINE_REFERENCE.md)|Engine block and byte positions for AWM2, Drum, FM-X and AN-X (MODX M / MONTAGE M / ESP), with [`ESP_VERIFIED_BYTE_MAP.csv`](docs/ESP_VERIFIED_BYTE_MAP.csv) and [`serializer/esp_layout.py`](serializer/esp_layout.py)|
 |[`serializer/ysfc_serializer.py`](serializer/ysfc_serializer.py)|Python parameter constants — useful if you want to build your own tools|
 
 ### Verification levels

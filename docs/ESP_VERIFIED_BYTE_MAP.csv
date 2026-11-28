@@ -1,0 +1,1030 @@
+area;unit;parameter;rel;abs_1part;bytes;encoding;details;display_min;display_max;status
+Performance Common;;Portamento Switch;29;29;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Ribbon Controller Mode;33;33;1;enum;Hold=0, Reset=1;Hold;Reset;parameter map
+Performance Common;;Reverb Switch;34;34;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Variation Switch;35;35;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Master EQ Switch;36;36;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Master Effect Switch;37;37;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Arpeggio Master Switch;38;38;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Motion Seq Master Switch;39;39;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;A/D Part Insertion FX A Switch;48;48;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;A/D Part Insertion FX B Switch;49;49;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;A/D Part Motion Seq Part Switch;50;50;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Super Knob MSEQ Switch;51;51;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Super Knob MSEQ FX Receive;52;52;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Super Knob MSEQ Trigger Receive;53;53;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Smart Morph Super Knob Link;56;56;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;;Performance Volume;68;68;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;Performance Pan;70;70;1;linear (2 points);raw 127 … 127 (raw = v + 64);L63;R63;parameter map
+Performance Common;;AEG Attack Time;72;72;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;AEG Decay Time;74;74;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;AEG Sustain Level;76;76;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;AEG Release Time;78;78;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;FEG Attack Time;80;80;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;FEG Decay Time;82;82;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;FEG Release Time;84;84;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;FEG Depth;86;86;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;Cutoff Frequency;88;88;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;Resonance;90;90;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;Portamento Time;94;94;1;linear (2 points);raw 0 … 127 (raw = v + 64);-64;+63;parameter map
+Performance Common;;USB Main Monitor Volume;96;96;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;USB Assign Monitor Volume;98;98;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;Swing Offset;100;100;1;linear (2 points);raw 8 … 248 (raw = v + 128);-120;+120;parameter map
+Performance Common;;Unit Multiply;102;102;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9;50%;400%;parameter map
+Performance Common;;Reverb Return;112;112;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;Reverb Pan;114;114;1;linear (2 points);raw 127 … 127 (raw = v + 64);L63;R63;parameter map
+Performance Common;;Variation Return;118;118;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;Variation Pan;120;120;1;linear (2 points);raw 127 … 127 (raw = v + 64);L63;R63;parameter map
+Performance Common;;Send Variation To Reverb;122;122;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;Master Effect Envelope Follower Gain;130;130;1;linear (2 points);raw 16 … 112 (raw = 2·v + 64);-24.0dB;24.0dB;parameter map
+Performance Common;;Master Effect Envelope Follower Attack;132;132;1;linear (2 points);raw 0 … 19;1ms;40ms;parameter map
+Performance Common;;Master Effect Envelope Follower Release;134;134;1;linear (2 points);raw 0 … 15;10ms;680ms;parameter map
+Performance Common;;Arpeggio Select;358;358;1;enum;1=0, 2=1, 3=2, 4=3, 5=4, 6=5, 7=6, 8=7;1;8;parameter map
+Performance Common;;Arp Synchro Quantize Value;360;360;1;enum;Off=0, 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;Off;480;parameter map
+Performance Common;;Quantize Strength Offset;362;362;1;linear (2 points);raw 28 … 228 (raw = v + 128);-100;+100;parameter map
+Performance Common;;Arp Gate Time Rate Offset;364;364;1;linear (2 points);raw 28 … 228 (raw = v + 128);-100;+100;parameter map
+Performance Common;;Arp Velocity Rate Offset;366;366;1;linear (2 points);raw 28 … 228 (raw = v + 128);-100;+100;parameter map
+Performance Common;;Arp Octave Range Offset;368;368;1;linear (2 points);raw 58 … 70 (raw = v + 64);-6;+6;parameter map
+Performance Common;;Arp Octave Shift Offset;370;370;1;linear (2 points);raw 44 … 84 (raw = v + 64);-20;+20;parameter map
+Performance Common;;Master EQ Low Gain;560;560;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
+Performance Common;;Master EQ Low Frequency;562;562;1;linear (2 points);raw 4 … 40;32Hz;2.0kHz;parameter map
+Performance Common;;Master EQ Low Q;564;564;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
+Performance Common;;Master EQ Low Shape;566;566;1;enum;Shelf=0, Peak=1;Shelf;Peak;parameter map
+Performance Common;;Master EQ Low Mid Gain;568;568;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
+Performance Common;;MEQ Low Mid Frequency;570;570;1;linear (2 points);raw 14 … 54;100Hz;10kHz;parameter map
+Performance Common;;Master EQ Low Mid Q;572;572;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
+Performance Common;;Master EQ Mid Gain;574;574;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
+Performance Common;;Master EQ Mid Frequency;576;576;1;linear (2 points);raw 14 … 54;100Hz;10kHz;parameter map
+Performance Common;;Master EQ Mid Q;578;578;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
+Performance Common;;Master EQ High Mid Gain;580;580;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
+Performance Common;;MEQ High Mid Frequency;582;582;1;linear (2 points);raw 14 … 54;100Hz;10kHz;parameter map
+Performance Common;;Master EQ High Mid Q;584;584;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
+Performance Common;;Master EQ High Gain;586;586;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
+Performance Common;;Master EQ High Frequency;588;588;1;linear (2 points);raw 28 … 57;500Hz;16kHz;parameter map
+Performance Common;;Master EQ High Q;590;590;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
+Performance Common;;Master EQ High Shape;592;592;1;enum;Shelf=0, Peak=1;Shelf;Peak;parameter map
+Performance Common;;Motion Seq Select;654;654;1;enum;1=0, 2=1, 3=2, 4=3, 5=4, 6=5, 7=6, 8=7;1;8;parameter map
+Performance Common;;MSEQ Amplitude Perf Offset;656;656;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
+Performance Common;;MS Pulse Shape Perf Offset;658;658;1;linear (2 points);raw 14 … 114 (raw = 0.5·v + 64);-100;+100;parameter map
+Performance Common;;MSEQ Smooth Perf Offset;660;660;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
+Performance Common;;MSEQ Random Perf Offset;662;662;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
+Performance Common;;Super Knob MSEQ Random;724;724;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S Super Knob MSEQ Sync;828;828;1;enum;Off=0, Tempo=1, Beat=2;Off;Beat;parameter map
+Performance Common;;S Super Knob MSEQ Speed;830;830;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S Super Knob MSEQ Unit Multiply;832;832;1;enum (sampled);50%=0, Common=17;50%;Common;parameter map
+Performance Common;;S Super Knob MSEQ Key On Reset;834;834;1;enum;Off=0, Each-On=1, 1st-On=2;Off;1st-On;parameter map
+Performance Common;;S Super Knob MS Vel Limit Low;836;836;1;linear (2 points);raw 1 … 127 (raw = v);1;127;parameter map
+Performance Common;;S Super Knob MS Vel Limit Hi;838;838;1;linear (2 points);raw 1 … 127 (raw = v);1;127;parameter map
+Performance Common;;S SK MS Key On Delay Time;840;840;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S SK MS Key On Delay Step;842;842;1;linear (2 points);raw 0 … 32 (raw = v);0;32;parameter map
+Performance Common;;S Super Knob MS Fade In Time;844;844;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S Super Knob MS Fade In Step;846;846;1;linear (2 points);raw 0 … 32 (raw = v);0;32;parameter map
+Performance Common;;S S1 Super Knob MSEQ Amplitude;856;856;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S1 Super Knob MSEQ Smooth;858;858;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S1 Super Knob MSEQ Length;860;860;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S1 Motion Seq Grid;864;864;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S2 Super Knob MSEQ Amplitude;962;962;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S2 Super Knob MSEQ Smooth;964;964;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S2 Super Knob MSEQ Length;966;966;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S2 Motion Seq Grid;970;970;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S3 Super Knob MSEQ Amplitude;1068;1068;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S3 Super Knob MSEQ Smooth;1070;1070;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S3 Super Knob MSEQ Length;1072;1072;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S3 Motion Seq Grid;1076;1076;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S4 Super Knob MSEQ Amplitude;1174;1174;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S4 Super Knob MSEQ Smooth;1176;1176;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S4 Super Knob MSEQ Length;1178;1178;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S4 Motion Seq Grid;1182;1182;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S5 Super Knob MSEQ Amplitude;1280;1280;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S5 Super Knob MSEQ Smooth;1282;1282;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S5 Super Knob MSEQ Length;1284;1284;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S5 Motion Seq Grid;1288;1288;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S6 Super Knob MSEQ Amplitude;1386;1386;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S6 Super Knob MSEQ Smooth;1388;1388;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S6 Super Knob MSEQ Length;1390;1390;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S6 Motion Seq Grid;1394;1394;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S7 Super Knob MSEQ Amplitude;1492;1492;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S7 Super Knob MSEQ Smooth;1494;1494;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S7 Super Knob MSEQ Length;1496;1496;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S7 Motion Seq Grid;1500;1500;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;;S S8 Super Knob MSEQ Amplitude;1598;1598;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S8 Super Knob MSEQ Smooth;1600;1600;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
+Performance Common;;S S8 Super Knob MSEQ Length;1602;1602;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
+Performance Common;;S S8 Motion Seq Grid;1606;1606;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;Part Mode;30;6731;1;enum;Internal=0, External=1;Internal;External;parameter map
+Part Common;;Keyboard Control Switch;31;6732;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Mute Switch;32;6733;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Insertion FX A Switch;33;6734;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Insertion FX B Switch;34;6735;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Element Pan Switch;35;6736;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Motion Seq Part Switch;36;6737;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;Key Assign Mode;37;6738;1;enum;Single=0, Multi=1;Single;Multi;parameter map
+Part Common;;LFO Tempo Sync;69;6770;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Part Common;;LFO Loop Switch;70;6771;1;enum;Loop on=0, Loop off=1;Loop on;Loop off;parameter map
+Part Common;;Volume;130;6831;1;linear;raw = v;0;127;parameter map
+Part Common;;Pan;132;6833;1;linear;raw = v + 64;L63;R63;parameter map
+Part Common;;Reverb Send;134;6835;1;linear;raw = v;0;127;parameter map
+Part Common;;Variation Send;136;6837;1;linear;raw = v;0;127;parameter map
+Part Common;;Dry Level;138;6839;1;linear;raw = v;0;127;parameter map
+Part Common;;Envelope Follower Gain;140;6841;1;linear;raw = 2·v + 64;-24.0dB;24.0dB;parameter map
+Part Common;;Envelope Follower Attack;142;6843;1;table;"1→0; 2→1; 3→2; 4→3; 5→4; 6→5; 7→6; 8→7; 9→8; 10→9; 12→10; 14→11; 16→12; 18→13; 20→14; 23→15; 26→16; 30→17; 35→18; 40→19";1ms;40ms;parameter map
+Part Common;;Envelope Follower Release;144;6845;1;table;"10→0; 15→1; 25→2; 35→3; 45→4; 55→5; 65→6; 75→7; 85→8; 100→9; 115→10; 140→11; 170→12; 230→13; 340→14; 680→15";10ms;680ms;parameter map
+Part Common;;AEG Attack Time;148;6849;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;AEG Decay Time;150;6851;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;AEG Sustain Level;152;6853;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;AEG Release Time;154;6855;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;FEG Attack Time;156;6857;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;FEG Decay Time;158;6859;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;FEG Sustain Level;160;6861;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;FEG Release Time;162;6863;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;FEG Depth;164;6865;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;Filter Cutoff Frequency;166;6867;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;Filter Resonance/Width;168;6869;1;linear;raw = v + 64;-64;+63;parameter map
+Part Common;;Assignable Knob 1 Value;170;6871;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 2 Value;172;6873;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 3 Value;174;6875;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 4 Value;176;6877;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 5 Value;178;6879;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 6 Value;180;6881;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 7 Value;182;6883;2;linear;raw = v;0;1023;parameter map
+Part Common;;Assignable Knob 8 Value;184;6885;2;linear;raw = v;0;1023;parameter map
+Part Common;;Motion Seq Amplitude;188;6889;1;linear;raw = v + 128;-127;+127;parameter map
+Part Common;;Motion Seq Pulse Shape;190;6891;1;linear;raw = 0.5·v + 64;-100;+100;parameter map
+Part Common;;Motion Seq Smooth;192;6893;1;linear;raw = v + 128;-127;+127;parameter map
+Part Common;;Motion Seq Random;194;6895;1;linear;raw = v;0;127;parameter map
+Part Common;;Detune;216;6917;1;linear;raw = 10·v + 128;-12.8Hz;+12.7Hz;parameter map
+Part Common;;Note Shift;218;6919;1;linear;raw = v + 64;-48;+48;parameter map
+Part Common;;Legato Slope;230;6931;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+Part Common;;Ins to Reverb Send Level;234;6935;1;linear;raw = v;0;127;parameter map
+Part Common;;Ins to Variation Send Level;236;6937;1;linear;raw = v;0;127;parameter map
+Part Common;;3-band EQ Low Frequency;238;6939;1;table;"50.1→46; 62.5→54; 81.8→63; 101.1→72; 126.8→80; 161.1→88; 199.6→97; 257→106; 325.6→114; 394.1→122; 503.8→131; 658→140; 795.1→148; 987→156; 1300→165; 1600→174; 2000→182";50.1Hz;2.00kHz;parameter map
+Part Common;;3-band EQ Low Gain;240;6941;1;linear;raw = 2.6667·v + 64;-12.00dB;+12.00dB;parameter map
+Part Common;;3-band EQ Mid Frequency;242;6943;1;table;"139.7→83; 182.5→93; 231.3→103; 317→113; 402.7→123; 520.9→132; 692.3→142; 863.6→152; 1190→162; 1540→172; 2000→182; 2690→192; 3300→201; 4470→211; 5840→221; 7400→231; 10100→241";139.7Hz;10.1kHz;parameter map
+Part Common;;3-band EQ Mid Gain;244;6945;1;linear;raw = 2.6667·v + 64;-12.00dB;+12.00dB;parameter map
+Part Common;;3-band EQ Mid Q;246;6947;1;linear;raw = 3.2218·v − 2.2502;0.7;10.3;parameter map
+Part Common;;3-band EQ High Frequency;248;6949;1;table;"503.8→131; 640.9→139; 778→147; 918.5→154; 1190→162; 1470→170; 1710→177; 2210→185; 2760→193; 3300→201; 4190→209; 5150→216; 6250→224; 7680→232; 9600→239; 11800→247; 14000→255";503.8Hz;14.0kHz;parameter map
+Part Common;;3-band EQ High Gain;250;6951;1;linear;raw = 2.6667·v + 64;-12.00dB;+12.00dB;parameter map
+Part Common;;2-band EQ 1 Type;252;6953;1;enum;Thru=0, LPF=1, HPF=2, Low Shelf=3, Hi Shelf=4, Peak/Dip=5;Thru;Peak/Dip;parameter map
+Part Common;;2-band EQ 1 Frequency;254;6955;1;table;"63→48; 90→60; 125→72; 183→85; 259→97; 365→109; 530→122; 750→134; 1060→146; 1500→158; 2120→170; 3070→183; 4340→195; 6130→207; 9000→220; 12500→232; 18000→244";63.0Hz;18.0kHz;parameter map
+Part Common;;2-band EQ 1 Gain;256;6957;1;linear;raw = 2·v + 64;-12.0dB;+12.0dB;parameter map
+Part Common;;2-band EQ 1 Q;258;6959;1;linear;raw = 10·v;0.1;12.0;parameter map
+Part Common;;2-band EQ 2 Type;260;6961;1;enum;Thru=0, LPF=1, HPF=2, Low Shelf=3, Hi Shelf=4, Peak/Dip=5;Thru;Peak/Dip;parameter map
+Part Common;;2-band EQ 2 Frequency;262;6963;1;table;"63→48; 90→60; 125→72; 183→85; 259→97; 365→109; 530→122; 750→134; 1060→146; 1500→158; 2120→170; 3070→183; 4340→195; 6130→207; 9000→220; 12500→232; 18000→244";63.0Hz;18.0kHz;parameter map
+Part Common;;2-band EQ 2 Gain;264;6965;1;linear;raw = 2·v + 64;-12.0dB;+12.0dB;parameter map
+Part Common;;2-band EQ 2 Q;266;6967;1;linear;raw = 10·v;0.1;12.0;parameter map
+Part Common;;2-band EQ Output Level;268;6969;1;linear;raw = 2·v + 64;-12.0dB;+12.0dB;parameter map
+Part Common;;Insertion-A Side Chain Part;270;6971;1;enum;Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127;Part 1;Off;parameter map
+Part Common;;Insertion-B Side Chain Part;272;6973;1;enum;Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127;Part 1;Off;parameter map
+Part Common;;LFO Phase;498;7199;1;enum;0°=0, 90°=1, 120°=2, 180°=3, 240°=4, 270°=5;0°;270°;parameter map
+Part Common;;LFO Wave;500;7201;1;enum;Triangle=0, Triangle+=1, Saw Up=2, Saw Down=3, Squ1/4=4, Squ1/3=5, Square=6, Squ2/3=7, Squ3/4=8, Trapezoid=9, S/H1=10, S/H2=11, User=12;Triangle;User;parameter map
+Part Common;;LFO Speed;502;7203;1;linear;raw = v;0;63;parameter map
+Part Common;;LFO Tempo Speed;504;7205;1;enum;1/16=5, 1/8 Tri.=6, 1/16 Dot.=7, 1/8=8, 1/4 Tri.=9, 1/8 Dot.=10, 1/4=11, 1/2 Tri.=12, 1/4 Dot.=13, 1/2=14, Whole Tri.=15, 1/2 Dot.=16, 1/4 x 4=17, 1/4 x 5=18, 1/4 x 6=19, 1/4 x 7=20, 1/4 x 8=21, 1/4 x 16=22, 1/4 x 32=23, 1/4 x 64=24;1/16;1/4 x 64;parameter map
+Part Common;;LFO Delay Time;506;7207;1;linear;raw = v;0;127;parameter map
+Part Common;;LFO Fade In Time;508;7209;1;linear;raw = v;0;127;parameter map
+Part Common;;LFO Hold Time;510;7211;1;enum (sampled);0=0, 8=8, 16=16, 24=24, 32=32, 40=40, 48=48, 56=56, 64=64, 71=71, 79=79, 87=87, 95=95, 103=103, 111=111, 119=119, Hold=127;0;Hold;parameter map
+Part Common;;LFO Fade Out Time;512;7213;1;linear;raw = v;0;127;parameter map
+Part Common;;LFO Key On Reset;514;7215;1;enum;Off=0, Each-On=1, 1st-On=2;Off;1st-On;parameter map
+Part Common;;LFO Random Speed Depth;564;7265;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 Lane Speed;2238;8939;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 Lane Unit Multiply;2240;8941;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9, 600%=10, 800%=11, 1200%=12, 1600%=13, 2400%=14, 3200%=15, 6400%=16, Common=17, Arp=18;50%;Arp;parameter map
+Part Common;;L1 Lane Key On Delay Time;2248;8949;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 Lane Key On Delay Step;2250;8951;1;linear;raw = v;0;32;parameter map
+Part Common;;L1 Lane Fade In Time Length;2252;8953;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 Lane Fade In Step Length;2254;8955;1;linear;raw = v;0;32;parameter map
+Part Common;;L1 S1 MSEQ Amplitude;2264;8965;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S1 MSEQ Smoothness;2266;8967;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S1 MSEQ Length;2268;8969;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S1 Motion Seq Grid;2272;8973;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S2 MSEQ Amplitude;2370;9071;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S2 MSEQ Smoothness;2372;9073;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S2 MSEQ Length;2374;9075;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S2 Motion Seq Grid;2378;9079;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S3 MSEQ Amplitude;2476;9177;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S3 MSEQ Smoothness;2478;9179;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S3 MSEQ Length;2480;9181;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S3 Motion Seq Grid;2484;9185;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S4 MSEQ Amplitude;2582;9283;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S4 MSEQ Smoothness;2584;9285;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S4 MSEQ Length;2586;9287;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S4 Motion Seq Grid;2590;9291;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S5 MSEQ Amplitude;2688;9389;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S5 MSEQ Smoothness;2690;9391;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S5 MSEQ Length;2692;9393;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S5 Motion Seq Grid;2696;9397;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S6 MSEQ Amplitude;2794;9495;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S6 MSEQ Smoothness;2796;9497;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S6 MSEQ Length;2798;9499;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S6 Motion Seq Grid;2802;9503;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S7 MSEQ Amplitude;2900;9601;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S7 MSEQ Smoothness;2902;9603;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S7 MSEQ Length;2904;9605;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S7 Motion Seq Grid;2908;9609;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L1 S8 MSEQ Amplitude;3006;9707;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S8 MSEQ Smoothness;3008;9709;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S8 MSEQ Length;3010;9711;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L1 S8 Motion Seq Grid;3014;9715;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 Lane Speed;3122;9823;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 Lane Unit Multiply;3124;9825;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9, 600%=10, 800%=11, 1200%=12, 1600%=13, 2400%=14, 3200%=15, 6400%=16, Common=17, Arp=18;50%;Arp;parameter map
+Part Common;;L2 Lane Key On Delay Time;3132;9833;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 Lane Key On Delay Step;3134;9835;1;linear;raw = v;0;32;parameter map
+Part Common;;L2 Lane Fade In Time Length;3136;9837;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 Lane Fade In Step Length;3138;9839;1;linear;raw = v;0;32;parameter map
+Part Common;;L2 S1 MSEQ Amplitude;3148;9849;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S1 MSEQ Smoothness;3150;9851;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S1 MSEQ Length;3152;9853;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S1 Motion Seq Grid;3156;9857;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S2 MSEQ Amplitude;3254;9955;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S2 MSEQ Smoothness;3256;9957;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S2 MSEQ Length;3258;9959;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S2 Motion Seq Grid;3262;9963;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S3 MSEQ Amplitude;3360;10061;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S3 MSEQ Smoothness;3362;10063;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S3 MSEQ Length;3364;10065;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S3 Motion Seq Grid;3368;10069;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S4 MSEQ Amplitude;3466;10167;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S4 MSEQ Smoothness;3468;10169;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S4 MSEQ Length;3470;10171;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S4 Motion Seq Grid;3474;10175;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S5 MSEQ Amplitude;3572;10273;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S5 MSEQ Smoothness;3574;10275;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S5 MSEQ Length;3576;10277;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S5 Motion Seq Grid;3580;10281;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S6 MSEQ Amplitude;3678;10379;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S6 MSEQ Smoothness;3680;10381;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S6 MSEQ Length;3682;10383;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S6 Motion Seq Grid;3686;10387;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S7 MSEQ Amplitude;3784;10485;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S7 MSEQ Smoothness;3786;10487;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S7 MSEQ Length;3788;10489;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S7 Motion Seq Grid;3792;10493;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L2 S8 MSEQ Amplitude;3890;10591;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S8 MSEQ Smoothness;3892;10593;1;linear;raw = v;0;127;parameter map
+Part Common;;L2 S8 MSEQ Length;3894;10595;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L2 S8 Motion Seq Grid;3898;10599;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 Lane Speed;4006;10707;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 Lane Unit Multiply;4008;10709;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9, 600%=10, 800%=11, 1200%=12, 1600%=13, 2400%=14, 3200%=15, 6400%=16, Common=17, Arp=18;50%;Arp;parameter map
+Part Common;;L3 Lane Key On Delay Time;4016;10717;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 Lane Key On Delay Step;4018;10719;1;linear;raw = v;0;32;parameter map
+Part Common;;L3 Lane Fade In Time Length;4020;10721;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 Lane Fade In Step Length;4022;10723;1;linear;raw = v;0;32;parameter map
+Part Common;;L3 S1 MSEQ Amplitude;4032;10733;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S1 MSEQ Smoothness;4034;10735;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S1 MSEQ Length;4036;10737;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S1 Motion Seq Grid;4040;10741;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S2 MSEQ Amplitude;4138;10839;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S2 MSEQ Smoothness;4140;10841;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S2 MSEQ Length;4142;10843;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S2 Motion Seq Grid;4146;10847;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S3 MSEQ Amplitude;4244;10945;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S3 MSEQ Smoothness;4246;10947;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S3 MSEQ Length;4248;10949;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S3 Motion Seq Grid;4252;10953;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S4 MSEQ Amplitude;4350;11051;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S4 MSEQ Smoothness;4352;11053;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S4 MSEQ Length;4354;11055;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S4 Motion Seq Grid;4358;11059;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S5 MSEQ Amplitude;4456;11157;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S5 MSEQ Smoothness;4458;11159;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S5 MSEQ Length;4460;11161;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S5 Motion Seq Grid;4464;11165;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S6 MSEQ Amplitude;4562;11263;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S6 MSEQ Smoothness;4564;11265;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S6 MSEQ Length;4566;11267;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S6 Motion Seq Grid;4570;11271;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S7 MSEQ Amplitude;4668;11369;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S7 MSEQ Smoothness;4670;11371;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S7 MSEQ Length;4672;11373;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S7 Motion Seq Grid;4676;11377;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L3 S8 MSEQ Amplitude;4774;11475;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S8 MSEQ Smoothness;4776;11477;1;linear;raw = v;0;127;parameter map
+Part Common;;L3 S8 MSEQ Length;4778;11479;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L3 S8 Motion Seq Grid;4782;11483;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 Lane Speed;4890;11591;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 Lane Unit Multiply;4892;11593;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9, 600%=10, 800%=11, 1200%=12, 1600%=13, 2400%=14, 3200%=15, 6400%=16, Common=17, Arp=18;50%;Arp;parameter map
+Part Common;;L4 Lane Key On Delay Time;4900;11601;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 Lane Key On Delay Step;4902;11603;1;linear;raw = v;0;32;parameter map
+Part Common;;L4 Lane Fade In Time Length;4904;11605;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 Lane Fade In Step Length;4906;11607;1;linear;raw = v;0;32;parameter map
+Part Common;;L4 S1 MSEQ Amplitude;4916;11617;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S1 MSEQ Smoothness;4918;11619;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S1 MSEQ Length;4920;11621;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S1 Motion Seq Grid;4924;11625;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S2 MSEQ Amplitude;5022;11723;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S2 MSEQ Smoothness;5024;11725;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S2 MSEQ Length;5026;11727;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S2 Motion Seq Grid;5030;11731;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S3 MSEQ Amplitude;5128;11829;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S3 MSEQ Smoothness;5130;11831;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S3 MSEQ Length;5132;11833;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S3 Motion Seq Grid;5136;11837;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S4 MSEQ Amplitude;5234;11935;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S4 MSEQ Smoothness;5236;11937;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S4 MSEQ Length;5238;11939;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S4 Motion Seq Grid;5242;11943;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S5 MSEQ Amplitude;5340;12041;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S5 MSEQ Smoothness;5342;12043;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S5 MSEQ Length;5344;12045;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S5 Motion Seq Grid;5348;12049;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S6 MSEQ Amplitude;5446;12147;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S6 MSEQ Smoothness;5448;12149;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S6 MSEQ Length;5450;12151;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S6 Motion Seq Grid;5454;12155;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S7 MSEQ Amplitude;5552;12253;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S7 MSEQ Smoothness;5554;12255;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S7 MSEQ Length;5556;12257;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S7 Motion Seq Grid;5560;12261;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Part Common;;L4 S8 MSEQ Amplitude;5658;12359;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S8 MSEQ Smoothness;5660;12361;1;linear;raw = v;0;127;parameter map
+Part Common;;L4 S8 MSEQ Length;5662;12363;1;linear;raw = v − 1;1;16;parameter map
+Part Common;;L4 S8 Motion Seq Grid;5666;12367;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+AN-X;;Random Pan Depth;0;12465;1;linear;raw = v;0;127;parameter map
+AN-X;;Alternate Pan Depth;2;12467;1;linear;raw = v + 64;L64;R63;parameter map
+AN-X;;Scaling Pan Depth;4;12469;1;linear;raw = v + 64;-64;+63;parameter map
+AN-X;;Key On Delay Time Length;6;12471;1;linear;raw = v;0;127;parameter map
+AN-X;;Key On Delay Tempo Sync Switch;8;12473;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X;;Key On Delay Note Length;10;12475;1;enum;1/16=5, 1/8 Tri.=6, 1/16 Dot.=7, 1/8=8, 1/4 Tri.=9, 1/8 Dot.=10, 1/4=11, 1/2 Tri.=12, 1/4 Dot.=13, 1/2=14, Whole Tri.=15, 1/2 Dot.=16, 1/4 x 4=17, 1/4 x 5=18, 1/4 x 6=19, 1/4 x 7=20, 1/4 x 8=21;1/16;1/4 x 8;parameter map
+AN-X;;Unison;12;12477;1;enum;Off=0, 2=1, 4=2;Off;4;parameter map
+AN-X;;Unison Detune;14;12479;1;linear;raw = v;0;15;parameter map
+AN-X;;Unison Spread;16;12481;1;linear;raw = v;0;15;parameter map
+AN-X;;OSC Reset;20;12485;1;enum;Off=0, Phase=1, Tune=2, Full=3;Off;Full;parameter map
+AN-X;;Voltage Drift;22;12487;1;linear;raw = v;0;127;parameter map
+AN-X;;Ageing;24;12489;1;linear;raw = v + 100;-100;+100;parameter map
+AN-X;;Pitch EG Attack Time;26;12491;1;linear;raw = v;0;255;parameter map
+AN-X;;Pitch EG Decay Time;28;12493;1;linear;raw = v;0;255;parameter map
+AN-X;;Pitch EG Sustain Level;30;12495;2;linear;raw = v;0;511;parameter map
+AN-X;;Pitch EG Release Time;32;12497;1;linear;raw = v;0;255;parameter map
+AN-X;;PEG Time Vel Sensitivity;34;12499;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Pitch LFO Wave;36;12501;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X;;Pitch LFO Speed;38;12503;2;linear;raw = v;0;415;parameter map
+AN-X;;Pitch LFO Key On Reset;40;12505;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X;;Pitch LFO Phase;42;12507;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X;;Pitch LFO Delay Time;44;12509;1;linear;raw = v;0;127;parameter map
+AN-X;;Pitch LFO Fade In Time;46;12511;1;linear;raw = v;0;214;parameter map
+AN-X;;Noise Generator Tone;48;12513;1;linear;raw = v;0;127;parameter map
+AN-X;;Noise Generator Out Select;50;12515;1;enum;Filter=0, Amp=1;Filter;Amp;parameter map
+AN-X;;Noise Out Level;52;12517;2;linear;raw = v;0;511;parameter map
+AN-X;;Noise Level Vel Sensitivity;54;12519;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;FEG Attack Time;56;12521;1;linear;raw = v;0;255;parameter map
+AN-X;;FEG Decay Time;58;12523;1;linear;raw = v;0;255;parameter map
+AN-X;;FEG Sustain Level;60;12525;2;linear;raw = v;0;511;parameter map
+AN-X;;FEG Release Time;62;12527;1;linear;raw = v;0;255;parameter map
+AN-X;;FEG Time Vel Sensitivity;64;12529;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Filter LFO Wave;66;12531;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X;;Filter LFO Speed;68;12533;2;linear;raw = v;0;415;parameter map
+AN-X;;Filter LFO Key On Reset;70;12535;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X;;Filter LFO Phase;72;12537;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X;;Filter LFO Delay Time;74;12539;1;linear;raw = v;0;127;parameter map
+AN-X;;Filter LFO Fade In Time;76;12541;1;linear;raw = v;0;214;parameter map
+AN-X;;Amplitude Level;78;12543;2;linear;raw = v;0;511;parameter map
+AN-X;;Amp Level Vel Sensitivity;80;12545;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Amplitude Level LFO Depth;82;12547;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X;;Amplitude Level Key Follow;84;12549;1;linear;raw = v;0;127;parameter map
+AN-X;;Amplitude Saturator Drive;86;12551;1;linear;raw = 1.3333·v;0.00dB;60.00dB;parameter map
+AN-X;;Amplitude EG Attack Time;88;12553;1;linear;raw = v;0;255;parameter map
+AN-X;;Amplitude EG Decay Time;90;12555;1;linear;raw = v;0;255;parameter map
+AN-X;;Amplitude EG Sustain Level;92;12557;2;linear;raw = v;0;511;parameter map
+AN-X;;Amplitude EG Release Time;94;12559;1;linear;raw = v;0;255;parameter map
+AN-X;;AEG Time Vel Sensitivity;96;12561;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Amplitude LFO Wave;98;12563;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X;;Amplitude LFO Speed;100;12565;2;linear;raw = v;0;415;parameter map
+AN-X;;Amplitude LFO Key On Reset;102;12567;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X;;Amplitude LFO Phase;104;12569;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X;;Amplitude LFO Delay Time;106;12571;1;linear;raw = v;0;127;parameter map
+AN-X;;Amplitude LFO Fade In Time;108;12573;1;linear;raw = v;0;214;parameter map
+AN-X oscillator;1;Oscillator Wave;161;12626;1;enum;Saw1=0, Saw2=1, Square=2, Triangle=3, Sine=4;Saw1;Sine;parameter map
+AN-X oscillator;1;Oscillator Octave;163;12628;1;enum;64'=0, 32'=1, 16'=2, 8'=3, 4'=4, 2'=5, 1'=6;64';1';parameter map
+AN-X oscillator;1;Oscillator Pitch;165;12630;2;table;"-1200→0; -635→63; -368→126; -242→189; -158→252; -95→315; -32→378; -6.3→441; 0→504; 6.3→567; 32→630; 95→693; 158→756; 242→819; 368→882; 635→945; 1200→1008";-1200cent;+1200cent;parameter map
+AN-X oscillator;1;Oscillator Pitch EG Depth;167;12632;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;1;PEG Depth / Vel Sensitivity;169;12634;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Oscillator Pitch LFO Depth;171;12636;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;1;Oscillator Self Sync Pitch;173;12638;1;linear;raw = 0.04·v;0cent;4800cent;parameter map
+AN-X oscillator;1;Sync Pitch Vel Sensitivity;175;12640;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Osc Self Sync EG Depth;177;12642;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;1;Osc Self Sync LFO Depth;179;12644;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;1;Oscillator Pulse Width;181;12646;1;table;"1→0; 7.1→16; 13.3→32; 19.4→48; 25.5→64; 31.6→80; 37.8→96; 43.9→112; 50→128; 55.7→143; 61.9→159; 68→175; 74.1→191; 80.2→207; 86.4→223; 92.5→239; 99→255";1.0%;99.0%;parameter map
+AN-X oscillator;1;Pulse Width Vel Sensitivity;183;12648;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Osc Pulse Width EG Depth;185;12650;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;1;Osc Pulse Width LFO Depth;187;12652;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;1;Oscillator Wave Shaper;189;12654;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Wave Shaper Vel Sensitivity;191;12656;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Osc Wave Shaper EG Depth;193;12658;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;1;Osc Wave Shaper LFO Depth;195;12660;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;1;Oscillator FM Level;197;12662;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Osc FM Level Vel Sensitivity;199;12664;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Oscillator Ring Level;201;12666;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Ring Level Vel Sensitivity;203;12668;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Oscillator Out Select;205;12670;1;enum;Filter=0, Amp=1;Filter;Amp;parameter map
+AN-X oscillator;1;Oscillator Out Invert Enable;207;12672;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;1;Oscillator Out Level;209;12674;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;1;Osc Out Level Vel Sensitivity;211;12676;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;1;Oscillator EG Attack Time;213;12678;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Oscillator EG Decay Time;215;12680;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Oscillator EG Sustain Level;217;12682;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;1;Oscillator EG Release Time;219;12684;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;1;Oscillator LFO Wave;221;12686;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X oscillator;1;Oscillator LFO Speed;223;12688;2;linear;raw = v;0;415;parameter map
+AN-X oscillator;1;Oscillator LFO Key On Reset;225;12690;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;1;Oscillator LFO Phase;227;12692;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X oscillator;1;Oscillator LFO Delay Time;229;12694;1;linear;raw = v;0;127;parameter map
+AN-X oscillator;1;Oscillator LFO Fade In Time;231;12696;1;linear;raw = v;0;214;parameter map
+AN-X oscillator;2;Oscillator Wave;286;12751;1;enum;Saw1=0, Saw2=1, Square=2, Triangle=3, Sine=4;Saw1;Sine;parameter map
+AN-X oscillator;2;Oscillator Octave;288;12753;1;enum;64'=0, 32'=1, 16'=2, 8'=3, 4'=4, 2'=5, 1'=6;64';1';parameter map
+AN-X oscillator;2;Oscillator Pitch;290;12755;2;table;"-1200→0; -635→63; -368→126; -242→189; -158→252; -95→315; -32→378; -6.3→441; 0→504; 6.3→567; 32→630; 95→693; 158→756; 242→819; 368→882; 635→945; 1200→1008";-1200cent;+1200cent;parameter map
+AN-X oscillator;2;Oscillator Pitch EG Depth;292;12757;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;2;PEG Depth / Vel Sensitivity;294;12759;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Oscillator Pitch LFO Depth;296;12761;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;2;Oscillator Self Sync Pitch;298;12763;1;linear;raw = 0.04·v;0cent;4800cent;parameter map
+AN-X oscillator;2;Sync Pitch Vel Sensitivity;300;12765;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Osc Self Sync EG Depth;302;12767;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;2;Osc Self Sync LFO Depth;304;12769;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;2;Oscillator Pulse Width;306;12771;1;table;"1→0; 7.1→16; 13.3→32; 19.4→48; 25.5→64; 31.6→80; 37.8→96; 43.9→112; 50→128; 55.7→143; 61.9→159; 68→175; 74.1→191; 80.2→207; 86.4→223; 92.5→239; 99→255";1.0%;99.0%;parameter map
+AN-X oscillator;2;Pulse Width Vel Sensitivity;308;12773;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Osc Pulse Width EG Depth;310;12775;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;2;Osc Pulse Width LFO Depth;312;12777;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;2;Oscillator Wave Shaper;314;12779;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Wave Shaper Vel Sensitivity;316;12781;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Osc Wave Shaper EG Depth;318;12783;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;2;Osc Wave Shaper LFO Depth;320;12785;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;2;Oscillator FM Level;322;12787;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Osc FM Level Vel Sensitivity;324;12789;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Oscillator Ring Level;326;12791;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Ring Level Vel Sensitivity;328;12793;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Oscillator Out Select;330;12795;1;enum;Filter=0, Amp=1;Filter;Amp;parameter map
+AN-X oscillator;2;Oscillator Out Invert Enable;332;12797;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;2;Oscillator Out Level;334;12799;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;2;Osc Out Level Vel Sensitivity;336;12801;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;2;Oscillator EG Attack Time;338;12803;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Oscillator EG Decay Time;340;12805;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Oscillator EG Sustain Level;342;12807;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;2;Oscillator EG Release Time;344;12809;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;2;Oscillator LFO Wave;346;12811;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X oscillator;2;Oscillator LFO Speed;348;12813;2;linear;raw = v;0;415;parameter map
+AN-X oscillator;2;Oscillator LFO Key On Reset;350;12815;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;2;Oscillator LFO Phase;352;12817;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X oscillator;2;Oscillator LFO Delay Time;354;12819;1;linear;raw = v;0;127;parameter map
+AN-X oscillator;2;Oscillator LFO Fade In Time;356;12821;1;linear;raw = v;0;214;parameter map
+AN-X oscillator;3;Oscillator Wave;411;12876;1;enum;Saw1=0, Saw2=1, Square=2, Triangle=3, Sine=4;Saw1;Sine;parameter map
+AN-X oscillator;3;Oscillator Octave;413;12878;1;enum;64'=0, 32'=1, 16'=2, 8'=3, 4'=4, 2'=5, 1'=6;64';1';parameter map
+AN-X oscillator;3;Oscillator Pitch;415;12880;2;table;"-1200→0; -635→63; -368→126; -242→189; -158→252; -95→315; -32→378; -6.3→441; 0→504; 6.3→567; 32→630; 95→693; 158→756; 242→819; 368→882; 635→945; 1200→1008";-1200cent;+1200cent;parameter map
+AN-X oscillator;3;Oscillator Pitch EG Depth;417;12882;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;3;PEG Depth / Vel Sensitivity;419;12884;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Oscillator Pitch LFO Depth;421;12886;2;table;"-4800→0; -3250→31; -1700→62; -990→93; -680→124; -380→154; -185→185; -42→216; 0→247; 42→278; 185→309; 380→340; 680→370; 990→401; 1700→432; 3250→463; 4800→494";-4800cent;+4800cent;parameter map
+AN-X oscillator;3;Oscillator Self Sync Pitch;423;12888;1;linear;raw = 0.04·v;0cent;4800cent;parameter map
+AN-X oscillator;3;Sync Pitch Vel Sensitivity;425;12890;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Osc Self Sync EG Depth;427;12892;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;3;Osc Self Sync LFO Depth;429;12894;2;linear;raw = 0.04·v + 256;-4800cent;+4800cent;parameter map
+AN-X oscillator;3;Oscillator Pulse Width;431;12896;1;table;"1→0; 7.1→16; 13.3→32; 19.4→48; 25.5→64; 31.6→80; 37.8→96; 43.9→112; 50→128; 55.7→143; 61.9→159; 68→175; 74.1→191; 80.2→207; 86.4→223; 92.5→239; 99→255";1.0%;99.0%;parameter map
+AN-X oscillator;3;Pulse Width Vel Sensitivity;433;12898;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Osc Pulse Width EG Depth;435;12900;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;3;Osc Pulse Width LFO Depth;437;12902;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;3;Oscillator Wave Shaper;439;12904;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Wave Shaper Vel Sensitivity;441;12906;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Osc Wave Shaper EG Depth;443;12908;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;3;Osc Wave Shaper LFO Depth;445;12910;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X oscillator;3;Oscillator FM Level;447;12912;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Osc FM Level Vel Sensitivity;449;12914;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Oscillator Ring Level;451;12916;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Ring Level Vel Sensitivity;453;12918;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Oscillator Out Select;455;12920;1;enum;Filter=0, Amp=1;Filter;Amp;parameter map
+AN-X oscillator;3;Oscillator Out Invert Enable;457;12922;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;3;Oscillator Out Level;459;12924;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;3;Osc Out Level Vel Sensitivity;461;12926;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X oscillator;3;Oscillator EG Attack Time;463;12928;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Oscillator EG Decay Time;465;12930;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Oscillator EG Sustain Level;467;12932;2;linear;raw = v;0;511;parameter map
+AN-X oscillator;3;Oscillator EG Release Time;469;12934;1;linear;raw = v;0;255;parameter map
+AN-X oscillator;3;Oscillator LFO Wave;471;12936;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X oscillator;3;Oscillator LFO Speed;473;12938;2;linear;raw = v;0;415;parameter map
+AN-X oscillator;3;Oscillator LFO Key On Reset;475;12940;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X oscillator;3;Oscillator LFO Phase;477;12942;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X oscillator;3;Oscillator LFO Delay Time;479;12944;1;linear;raw = v;0;127;parameter map
+AN-X oscillator;3;Oscillator LFO Fade In Time;481;12946;1;linear;raw = v;0;214;parameter map
+AN-X filter;1;Filter Type;540;13005;1;enum;Thru=0, LPF24=1, LPF18=2, LPF12=3, LPF6=4, HPF24=5, HPF18=6, HPF12=7, HPF6=8, BPF12=9, BPF6=10;Thru;BPF6;parameter map
+AN-X filter;1;Filter Cutoff;542;13007;2;linear;raw = v;0;1023;parameter map
+AN-X filter;1;Filter Cutoff Vel Sensitivity;544;13009;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;1;Filter Cutoff EG Depth;546;13011;2;linear;raw = 0.02·v + 256;-9600;+9600;parameter map
+AN-X filter;1;FEG Depth Vel Sensitivity;548;13013;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;1;Filter Cutoff LFO Depth;550;13015;2;linear;raw = 0.02·v + 256;-9600;+9600;parameter map
+AN-X filter;1;Filter Cutoff Key Follow;552;13017;1;enum;Off=0, 1/3oct=1, 1/2oct=2, 2/3oct=3, 1oct=4, 2oct=5;Off;2oct;parameter map
+AN-X filter;1;Filter Resonance;554;13019;1;linear;raw = v;0;255;parameter map
+AN-X filter;1;Resonance Vel Sensitivity;556;13021;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;1;Filter Saturator Drive;558;13023;1;linear;raw = 1.3333·v;0.00dB;60.00dB;parameter map
+AN-X filter;1;Drive Vel Sensitivity;560;13025;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;1;Filter Out Level;562;13027;1;linear;raw = 2.6667·v + 64;-12.000;+12.000;parameter map
+AN-X filter;2;Filter Type;617;13082;1;enum;Thru=0, LPF24=1, LPF18=2, LPF12=3, LPF6=4, HPF24=5, HPF18=6, HPF12=7, HPF6=8, BPF12=9, BPF6=10;Thru;BPF6;parameter map
+AN-X filter;2;Filter Cutoff;619;13084;2;linear;raw = v;0;1023;parameter map
+AN-X filter;2;Filter Cutoff Vel Sensitivity;621;13086;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;2;Filter Cutoff EG Depth;623;13088;2;linear;raw = 0.02·v + 256;-9600;+9600;parameter map
+AN-X filter;2;FEG Depth Vel Sensitivity;625;13090;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;2;Filter Cutoff LFO Depth;627;13092;2;linear;raw = 0.02·v + 256;-9600;+9600;parameter map
+AN-X filter;2;Filter Cutoff Key Follow;629;13094;1;enum;Off=0, 1/3oct=1, 1/2oct=2, 2/3oct=3, 1oct=4, 2oct=5;Off;2oct;parameter map
+AN-X filter;2;Filter Resonance;631;13096;1;linear;raw = v;0;255;parameter map
+AN-X filter;2;Resonance Vel Sensitivity;633;13098;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;2;Filter Saturator Drive;635;13100;1;linear;raw = 1.3333·v;0.00dB;60.00dB;parameter map
+AN-X filter;2;Drive Vel Sensitivity;637;13102;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X filter;2;Filter Out Level;639;13104;1;linear;raw = 2.6667·v + 64;-12.000;+12.000;parameter map
+AN-X;;Modifier Wave Folder;651;13116;1;linear;raw = v;0;255;parameter map
+AN-X;;Wave Folder Vel Sensitivity;653;13118;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Wave Folder EG Depth;655;13120;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X;;Wave Folder LFO Depth;657;13122;1;linear;raw = v + 128;-127;+127;parameter map
+AN-X;;Wave Folder Texture;659;13124;1;linear;raw = v;0;255;parameter map
+AN-X;;Modifier Wave Folder Type;661;13126;1;enum;Soft=0, Hard=1;Soft;Hard;parameter map
+AN-X;;Modifier EG Attack Time;663;13128;1;linear;raw = v;0;255;parameter map
+AN-X;;Modifier EG Decay Time;665;13130;1;linear;raw = v;0;255;parameter map
+AN-X;;Modifier EG Sustain Level;667;13132;2;linear;raw = v;0;511;parameter map
+AN-X;;Modifier EG Release Time;669;13134;1;linear;raw = v;0;255;parameter map
+AN-X;;Mod EG Time Vel Sensitivity;671;13136;2;linear;raw = v + 256;-255;+255;parameter map
+AN-X;;Modifier LFO Wave;673;13138;1;enum;Saw=0, Square=1, Triangle=2, Sine=3, Random=4;Saw;Random;parameter map
+AN-X;;Modifier LFO Speed;675;13140;2;linear;raw = v;0;415;parameter map
+AN-X;;Modifier LFO Key On Reset;677;13142;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+AN-X;;Modifier LFO Phase;679;13144;1;linear;raw = 0.0447·v − 0.0397;0°;330°;parameter map
+AN-X;;Modifier LFO Delay Time;681;13146;1;linear;raw = v;0;127;parameter map
+AN-X;;Modifier LFO Fade In Time;683;13148;1;linear;raw = v;0;214;parameter map
+FM-X;;Random Pan Depth;0;12465;1;linear;raw = v;0;127;parameter map
+FM-X;;Alternate Pan Depth;2;12467;1;linear;raw = v + 64;L64;R63;parameter map
+FM-X;;Scaling Pan Depth;4;12469;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;Key On Delay Time Length;6;12471;1;linear;raw = v;0;127;parameter map
+FM-X;;Key On Delay Tempo Sync Switch;8;12473;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X;;Key On Delay Note Length;10;12475;1;enum;1/16=5, 1/8 Tri.=6, 1/16 Dot.=7, 1/8=8, 1/4 Tri.=9, 1/8 Dot.=10, 1/4=11, 1/2 Tri.=12, 1/4 Dot.=13, 1/2=14, Whole Tri.=15, 1/2 Dot.=16, 1/4 x 4=17, 1/4 x 5=18, 1/4 x 6=19, 1/4 x 7=20, 1/4 x 8=21;1/16;1/4 x 8;parameter map
+FM-X;;Pitch Velocity Sensitivity;12;12477;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;Random Pitch Depth;14;12479;1;linear;raw = v;0;127;parameter map
+FM-X;;Pitch Key Follow Sensitivity;16;12481;1;table;"-200→0; -192→8; -160→16; -120→24; -100→32; -80→40; -40→48; -8→56; 0→64; 7→71; 35→79; 75→87; 99→95; 115→103; 155→111; 192→119; 200→127";-200%;+200%;parameter map
+FM-X;;Pitch Key Follow Sensitivity Center Note;18;12483;1;enum (sampled);C -2=0, G#-2=8, E -1=16, C  0=24, G# 0=32, E  1=40, C  2=48, G# 2=56, E  3=64, B  3=71, G  4=79, D# 5=87, B  5=95, G  6=103, D# 7=111, B  7=119, G  8=127;C -2;G  8;parameter map
+FM-X;;PEG Initial Level;20;12485;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X;;PEG Attack Level;22;12487;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X;;PEG Decay 1 Level;24;12489;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X;;PEG Decay 2 Level;26;12491;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X;;PEG Release Level;28;12493;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X;;PEG Attack Time;30;12495;1;linear;raw = v;0;99;parameter map
+FM-X;;PEG Decay 1 Time;32;12497;1;linear;raw = v;0;99;parameter map
+FM-X;;PEG Decay 2 Time;34;12499;1;linear;raw = v;0;99;parameter map
+FM-X;;PEG Release Time;36;12501;1;linear;raw = v;0;99;parameter map
+FM-X;;PEG Depth Vel Sensitivity;38;12503;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X;;PEG Depth;40;12505;1;enum;8 oct=0, 2 oct=1, 1 oct=2, 0.5 oct=3;8 oct;0.5 oct;parameter map
+FM-X;;PEG Time Key Follow;42;12507;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X;;2nd LFO Wave;44;12509;1;enum;Triangle=0, Saw Down=1, Saw Up=2, Square=3, Sine=4, S/H=5;Triangle;S/H;parameter map
+FM-X;;2nd LFO Speed;46;12511;1;linear;raw = v;0;99;parameter map
+FM-X;;2nd LFO Phase;48;12513;1;enum;0°=0, 90°=1, 180°=2, 270°=3;0°;270°;parameter map
+FM-X;;2nd LFO Delay Time;50;12515;1;linear;raw = v;0;99;parameter map
+FM-X;;2nd LFO Key On Reset;52;12517;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X;;2nd LFO Pitch Mod Depth;54;12519;1;linear;raw = v;0;99;parameter map
+FM-X;;2nd LFO Amp Mod Depth;56;12521;1;linear;raw = v;0;99;parameter map
+FM-X;;2nd LFO Filter Mod Depth;58;12523;1;linear;raw = v;0;99;parameter map
+FM-X;;Algorithm Number;60;12525;1;linear;raw = v − 1;1;88;parameter map
+FM-X;;Feedback Level;62;12527;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X;;LFO Speed Range;64;12529;1;enum;Normal=0, Extended=1;Normal;Extended;parameter map
+FM-X;;LFO Extended Speed;66;12531;2;linear;raw = v;0;415;parameter map
+FM-X;;FM Depth;68;12533;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Harmonics;70;12535;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Attack;72;12537;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Decay;74;12539;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Sustain;76;12541;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Release;78;12543;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;FM Texture;80;12545;1;linear;raw = v + 128;-99;+99;parameter map
+FM-X;;Filter Type;86;12551;1;enum;LPF24D=0, LPF24A=1, LPF18=2, LPF18s=3, LPF12+HPF12=4, LPF6+HPF12=5, HPF24D=6, HPF12=7, BPF12D=8, BPFw=10, BPF6=11, BEF12=12, BEF6=13, DualLPF=14, DualHPF=15, DualBPF=16, DualBEF=17, LPF12+BPF6=19, Thru=21;LPF24D;Thru;parameter map
+FM-X;;Filter Cutoff Frequency;88;12553;2;linear;raw = v;0;1023;parameter map
+FM-X;;Filter Cutoff Vel Sensitivity;90;12555;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;Filter Resonance/Width;92;12557;1;linear;raw = v;0;127;parameter map
+FM-X;;Resonance Vel Sensitivity;94;12559;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;HPF Cutoff Frequency;96;12561;2;linear;raw = v;0;1023;parameter map
+FM-X;;Distance;98;12563;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;Filter Gain;100;12565;1;linear;raw = v;0;255;parameter map
+FM-X;;FEG Hold Time;102;12567;1;linear;raw = v;0;127;parameter map
+FM-X;;FEG Attack Time;104;12569;1;linear;raw = v;0;127;parameter map
+FM-X;;FEG Decay 1 Time;106;12571;1;linear;raw = v;0;127;parameter map
+FM-X;;FEG Decay 2 Time;108;12573;1;linear;raw = v;0;127;parameter map
+FM-X;;FEG Release Time;110;12575;1;linear;raw = v;0;127;parameter map
+FM-X;;FEG Hold Level;112;12577;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;FEG Attack Level;114;12579;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;FEG Decay 1 Level;116;12581;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;FEG Decay 2 Level;118;12583;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;FEG Release Level;120;12585;1;linear;raw = v + 128;-128;+127;parameter map
+FM-X;;FEG Depth;122;12587;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;FEG Time Velocity Sensitivity Segment;124;12589;1;enum;Attack=0, Atk+Dcy=1, Decay=2, Atk+Rls=3, All=4;Attack;All;parameter map
+FM-X;;FEG Time Vel Sensitivity;126;12591;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;FEG Depth Vel Sensitivity;128;12593;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;FEG Depth / Vel Curve;130;12595;1;enum;0=0, 1=1, 2=2, 3=3, 4=4;0;4;parameter map
+FM-X;;FEG Time Key Follow;132;12597;1;linear;raw = v + 64;-64;+63;parameter map
+FM-X;;FEG Time Key Follow Sensitivity Center Note;134;12599;1;enum (sampled);C -2=0, G#-2=8, E -1=16, C  0=24, G# 0=32, E  1=40, C  2=48, G# 2=56, E  3=64, B  3=71, G  4=79, D# 5=87, B  5=95, G  6=103, D# 7=111, B  7=119, G  8=127;C -2;G  8;parameter map
+FM-X;;Filter Cutoff Key Follow;136;12601;1;table;"-200→0; -175→8; -150→16; -125→24; -100→32; -75→40; -50→48; -25→56; 0→64; 22→71; 47→79; 72→87; 97→95; 122→103; 147→111; 172→119; 200→127";-200%;+200%;parameter map
+FM-X;;HPF Cutoff Key Follow;154;12619;1;table;"-200→0; -175→8; -150→16; -125→24; -100→32; -75→40; -50→48; -25→56; 0→64; 22→71; 47→79; 72→87; 97→95; 122→103; 147→111; 172→119; 200→127";-200%;+200%;parameter map
+FM-X operator;1;Oscillator Key On Reset;207;12672;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;1;Oscillator Frequency Mode;209;12674;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;1;Detune;215;12680;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;1;Pitch Key Follow Sensitivity;217;12682;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;Pitch Velocity Sensitivity;219;12684;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;1;Spectral Form;221;12686;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;1;Spectral Skirt;223;12688;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;1;Spectral Resonance;225;12690;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;PEG Initial Level;227;12692;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;1;PEG Attack Level;229;12694;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;1;PEG Attack Time;231;12696;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;PEG Decay Time;233;12698;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Attack Level;235;12700;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Decay 1 Level;237;12702;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Decay 2 Level;239;12704;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Release(Hold) Level;241;12706;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Attack Time;243;12708;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Decay 1 Time;245;12710;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Decay 2 Time;247;12712;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Release Time;249;12714;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Hold Time;251;12716;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;AEG Time Key Follow;253;12718;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;1;Operator Level;255;12720;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;Level Scaling Break Point;257;12722;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;1;Level Scaling Low Depth;259;12724;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;Level Scaling High Depth;261;12726;1;linear;raw = v;0;99;parameter map
+FM-X operator;1;Level Scaling Low Curve;263;12728;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;1;Level Scaling High Curve;265;12730;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;1;Level Velocity Sensitivity;267;12732;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;1;Pitch Mod Depth Offset;269;12734;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;1;Amp Mod Depth Offset;271;12736;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;1;Pitch Controller Sensitivity;273;12738;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;1;Level Controller Sensitivity;275;12740;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;2;Oscillator Key On Reset;330;12795;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;2;Oscillator Frequency Mode;332;12797;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;2;Detune;338;12803;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;2;Pitch Key Follow Sensitivity;340;12805;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;Pitch Velocity Sensitivity;342;12807;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;2;Spectral Form;344;12809;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;2;Spectral Skirt;346;12811;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;2;Spectral Resonance;348;12813;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;PEG Initial Level;350;12815;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;2;PEG Attack Level;352;12817;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;2;PEG Attack Time;354;12819;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;PEG Decay Time;356;12821;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Attack Level;358;12823;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Decay 1 Level;360;12825;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Decay 2 Level;362;12827;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Release(Hold) Level;364;12829;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Attack Time;366;12831;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Decay 1 Time;368;12833;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Decay 2 Time;370;12835;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Release Time;372;12837;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Hold Time;374;12839;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;AEG Time Key Follow;376;12841;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;2;Operator Level;378;12843;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;Level Scaling Break Point;380;12845;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;2;Level Scaling Low Depth;382;12847;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;Level Scaling High Depth;384;12849;1;linear;raw = v;0;99;parameter map
+FM-X operator;2;Level Scaling Low Curve;386;12851;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;2;Level Scaling High Curve;388;12853;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;2;Level Velocity Sensitivity;390;12855;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;2;Pitch Mod Depth Offset;392;12857;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;2;Amp Mod Depth Offset;394;12859;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;2;Pitch Controller Sensitivity;396;12861;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;2;Level Controller Sensitivity;398;12863;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;3;Oscillator Key On Reset;453;12918;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;3;Oscillator Frequency Mode;455;12920;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;3;Detune;461;12926;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;3;Pitch Key Follow Sensitivity;463;12928;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;Pitch Velocity Sensitivity;465;12930;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;3;Spectral Form;467;12932;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;3;Spectral Skirt;469;12934;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;3;Spectral Resonance;471;12936;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;PEG Initial Level;473;12938;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;3;PEG Attack Level;475;12940;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;3;PEG Attack Time;477;12942;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;PEG Decay Time;479;12944;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Attack Level;481;12946;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Decay 1 Level;483;12948;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Decay 2 Level;485;12950;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Release(Hold) Level;487;12952;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Attack Time;489;12954;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Decay 1 Time;491;12956;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Decay 2 Time;493;12958;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Release Time;495;12960;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Hold Time;497;12962;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;AEG Time Key Follow;499;12964;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;3;Operator Level;501;12966;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;Level Scaling Break Point;503;12968;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;3;Level Scaling Low Depth;505;12970;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;Level Scaling High Depth;507;12972;1;linear;raw = v;0;99;parameter map
+FM-X operator;3;Level Scaling Low Curve;509;12974;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;3;Level Scaling High Curve;511;12976;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;3;Level Velocity Sensitivity;513;12978;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;3;Pitch Mod Depth Offset;515;12980;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;3;Amp Mod Depth Offset;517;12982;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;3;Pitch Controller Sensitivity;519;12984;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;3;Level Controller Sensitivity;521;12986;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;4;Oscillator Key On Reset;576;13041;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;4;Oscillator Frequency Mode;578;13043;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;4;Detune;584;13049;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;4;Pitch Key Follow Sensitivity;586;13051;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;Pitch Velocity Sensitivity;588;13053;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;4;Spectral Form;590;13055;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;4;Spectral Skirt;592;13057;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;4;Spectral Resonance;594;13059;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;PEG Initial Level;596;13061;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;4;PEG Attack Level;598;13063;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;4;PEG Attack Time;600;13065;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;PEG Decay Time;602;13067;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Attack Level;604;13069;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Decay 1 Level;606;13071;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Decay 2 Level;608;13073;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Release(Hold) Level;610;13075;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Attack Time;612;13077;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Decay 1 Time;614;13079;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Decay 2 Time;616;13081;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Release Time;618;13083;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Hold Time;620;13085;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;AEG Time Key Follow;622;13087;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;4;Operator Level;624;13089;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;Level Scaling Break Point;626;13091;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;4;Level Scaling Low Depth;628;13093;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;Level Scaling High Depth;630;13095;1;linear;raw = v;0;99;parameter map
+FM-X operator;4;Level Scaling Low Curve;632;13097;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;4;Level Scaling High Curve;634;13099;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;4;Level Velocity Sensitivity;636;13101;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;4;Pitch Mod Depth Offset;638;13103;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;4;Amp Mod Depth Offset;640;13105;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;4;Pitch Controller Sensitivity;642;13107;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;4;Level Controller Sensitivity;644;13109;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;5;Oscillator Key On Reset;699;13164;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;5;Oscillator Frequency Mode;701;13166;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;5;Detune;707;13172;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;5;Pitch Key Follow Sensitivity;709;13174;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;Pitch Velocity Sensitivity;711;13176;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;5;Spectral Form;713;13178;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;5;Spectral Skirt;715;13180;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;5;Spectral Resonance;717;13182;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;PEG Initial Level;719;13184;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;5;PEG Attack Level;721;13186;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;5;PEG Attack Time;723;13188;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;PEG Decay Time;725;13190;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Attack Level;727;13192;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Decay 1 Level;729;13194;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Decay 2 Level;731;13196;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Release(Hold) Level;733;13198;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Attack Time;735;13200;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Decay 1 Time;737;13202;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Decay 2 Time;739;13204;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Release Time;741;13206;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Hold Time;743;13208;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;AEG Time Key Follow;745;13210;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;5;Operator Level;747;13212;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;Level Scaling Break Point;749;13214;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;5;Level Scaling Low Depth;751;13216;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;Level Scaling High Depth;753;13218;1;linear;raw = v;0;99;parameter map
+FM-X operator;5;Level Scaling Low Curve;755;13220;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;5;Level Scaling High Curve;757;13222;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;5;Level Velocity Sensitivity;759;13224;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;5;Pitch Mod Depth Offset;761;13226;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;5;Amp Mod Depth Offset;763;13228;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;5;Pitch Controller Sensitivity;765;13230;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;5;Level Controller Sensitivity;767;13232;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;6;Oscillator Key On Reset;822;13287;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;6;Oscillator Frequency Mode;824;13289;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;6;Detune;830;13295;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;6;Pitch Key Follow Sensitivity;832;13297;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;Pitch Velocity Sensitivity;834;13299;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;6;Spectral Form;836;13301;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;6;Spectral Skirt;838;13303;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;6;Spectral Resonance;840;13305;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;PEG Initial Level;842;13307;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;6;PEG Attack Level;844;13309;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;6;PEG Attack Time;846;13311;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;PEG Decay Time;848;13313;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Attack Level;850;13315;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Decay 1 Level;852;13317;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Decay 2 Level;854;13319;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Release(Hold) Level;856;13321;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Attack Time;858;13323;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Decay 1 Time;860;13325;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Decay 2 Time;862;13327;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Release Time;864;13329;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Hold Time;866;13331;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;AEG Time Key Follow;868;13333;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;6;Operator Level;870;13335;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;Level Scaling Break Point;872;13337;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;6;Level Scaling Low Depth;874;13339;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;Level Scaling High Depth;876;13341;1;linear;raw = v;0;99;parameter map
+FM-X operator;6;Level Scaling Low Curve;878;13343;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;6;Level Scaling High Curve;880;13345;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;6;Level Velocity Sensitivity;882;13347;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;6;Pitch Mod Depth Offset;884;13349;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;6;Amp Mod Depth Offset;886;13351;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;6;Pitch Controller Sensitivity;888;13353;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;6;Level Controller Sensitivity;890;13355;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;7;Oscillator Key On Reset;945;13410;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;7;Oscillator Frequency Mode;947;13412;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;7;Detune;953;13418;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;7;Pitch Key Follow Sensitivity;955;13420;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;Pitch Velocity Sensitivity;957;13422;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;7;Spectral Form;959;13424;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;7;Spectral Skirt;961;13426;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;7;Spectral Resonance;963;13428;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;PEG Initial Level;965;13430;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;7;PEG Attack Level;967;13432;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;7;PEG Attack Time;969;13434;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;PEG Decay Time;971;13436;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Attack Level;973;13438;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Decay 1 Level;975;13440;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Decay 2 Level;977;13442;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Release(Hold) Level;979;13444;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Attack Time;981;13446;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Decay 1 Time;983;13448;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Decay 2 Time;985;13450;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Release Time;987;13452;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Hold Time;989;13454;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;AEG Time Key Follow;991;13456;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;7;Operator Level;993;13458;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;Level Scaling Break Point;995;13460;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;7;Level Scaling Low Depth;997;13462;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;Level Scaling High Depth;999;13464;1;linear;raw = v;0;99;parameter map
+FM-X operator;7;Level Scaling Low Curve;1001;13466;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;7;Level Scaling High Curve;1003;13468;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;7;Level Velocity Sensitivity;1005;13470;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;7;Pitch Mod Depth Offset;1007;13472;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;7;Amp Mod Depth Offset;1009;13474;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;7;Pitch Controller Sensitivity;1011;13476;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;7;Level Controller Sensitivity;1013;13478;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;8;Oscillator Key On Reset;1068;13533;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+FM-X operator;8;Oscillator Frequency Mode;1070;13535;1;enum;Ratio=0, Fixed=1;Ratio;Fixed;parameter map
+FM-X operator;8;Detune;1076;13541;1;linear;raw = v + 15;-15;+15;parameter map
+FM-X operator;8;Pitch Key Follow Sensitivity;1078;13543;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;Pitch Velocity Sensitivity;1080;13545;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;8;Spectral Form;1082;13547;1;enum;Sine=0, All 1=1, All 2=2, Odd 1=3, Odd 2=4, Res 1=5, Res 2=6;Sine;Res 2;parameter map
+FM-X operator;8;Spectral Skirt;1084;13549;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;8;Spectral Resonance;1086;13551;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;PEG Initial Level;1088;13553;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;8;PEG Attack Level;1090;13555;1;linear;raw = v + 50;-50;+50;parameter map
+FM-X operator;8;PEG Attack Time;1092;13557;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;PEG Decay Time;1094;13559;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Attack Level;1096;13561;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Decay 1 Level;1098;13563;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Decay 2 Level;1100;13565;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Release(Hold) Level;1102;13567;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Attack Time;1104;13569;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Decay 1 Time;1106;13571;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Decay 2 Time;1108;13573;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Release Time;1110;13575;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Hold Time;1112;13577;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;AEG Time Key Follow;1114;13579;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;8;Operator Level;1116;13581;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;Level Scaling Break Point;1118;13583;1;enum (sampled);A -1=0, D# 0=6, A  0=12, E  1=19, A# 1=25, E  2=31, A# 2=37, E  3=43, B  3=50, F  4=56, B  4=62, F  5=68, B  5=74, F  6=80, C  7=87, F# 7=93, C  8=99;A -1;C  8;parameter map
+FM-X operator;8;Level Scaling Low Depth;1120;13585;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;Level Scaling High Depth;1122;13587;1;linear;raw = v;0;99;parameter map
+FM-X operator;8;Level Scaling Low Curve;1124;13589;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;8;Level Scaling High Curve;1126;13591;1;enum;-Linear=0, -Exp=1, +Exp=2, +Linear=3;-Linear;+Linear;parameter map
+FM-X operator;8;Level Velocity Sensitivity;1128;13593;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;8;Pitch Mod Depth Offset;1130;13595;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;8;Amp Mod Depth Offset;1132;13597;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
+FM-X operator;8;Pitch Controller Sensitivity;1134;13599;1;linear;raw = v + 7;-7;+7;parameter map
+FM-X operator;8;Level Controller Sensitivity;1136;13601;1;linear;raw = v + 7;-7;+7;parameter map
+AWM2 element;1;Element Switch;0;12469;1;;0/1;;;A
+AWM2 element;1;Key On Delay Tempo Sync;1;12470;1;;0/1;;;A
+AWM2 element;1;Half Damper Switch;2;12471;1;;0/1;;;S
+AWM2 element;1;Extended LFO Switch;6;12475;1;;0/1 (selects LFO speed rel 289 (normal) or rel 307 (extended));;;S
+AWM2 element;1;Element Group;49;12518;2;;0–7;;;R
+AWM2 element;1;Waveform Number;51;12520;2;;u16, high byte 0–29 (high byte in use);;;A
+AWM2 element;1;Pan;59;12528;2;;raw = v + 64;;;A
+AWM2 element;1;Random Pan;61;12530;2;;0–127;;;S
+AWM2 element;1;Alternate Pan;63;12532;2;;raw = v + 64;;;A
+AWM2 element;1;Scaling Pan;65;12534;2;;raw = v + 64;;;A
+AWM2 element;1;XA Control;67;12536;2;;0–7;;;A
+AWM2 element;1;Note Limit Low;69;12538;2;;note 0–127;;;A
+AWM2 element;1;Note Limit High;71;12540;2;;note 0–127;;;A
+AWM2 element;1;Velocity Limit Low;73;12542;2;;1–127;;;A
+AWM2 element;1;Velocity Limit High;75;12544;2;;1–127;;;A
+AWM2 element;1;Velocity Cross Fade;77;12546;2;;0–127;;;S
+AWM2 element;1;Key On Delay Time Length;79;12548;2;;0–127;;;A
+AWM2 element;1;Element Connect;81;12550;2;;0 Thru, 1 InsA, 2 InsB;;;R
+AWM2 element;1;Key On Delay Note Length;85;12554;2;;5–21;;;R
+AWM2 element;1;Element Level;91;12560;2;;0–127;;;A
+AWM2 element;1;Level Velocity Sensitivity;93;12562;2;;raw = v + 64 (strong effect: < 64 attenuates high velocities, > 64 low velocities);;;A
+AWM2 element;1;AEG Offset;95;12564;2;;;;;S
+AWM2 element;1;Level Velocity Curve;97;12566;2;;0–4;;;R
+AWM2 element;1;AEG Attack Time;99;12568;2;;0–127;;;A
+AWM2 element;1;AEG Decay 1 Time;101;12570;2;;0–127;;;A
+AWM2 element;1;AEG Decay 2 Time;103;12572;2;;0–127;;;A
+AWM2 element;1;AEG Half Damper Time;105;12574;2;;0–127;;;S
+AWM2 element;1;AEG Release Time;107;12576;2;;0–127;;;A
+AWM2 element;1;AEG Initial Level;109;12578;2;;0–127;;;A
+AWM2 element;1;AEG Attack Level;111;12580;2;;0–127;;;A
+AWM2 element;1;AEG Decay 1 Level;113;12582;2;;0–127;;;A
+AWM2 element;1;AEG Decay 2 Level;115;12584;2;;0–127;;;A
+AWM2 element;1;AEG Time Velocity Segment;117;12586;2;;0–4;;;R
+AWM2 element;1;AEG Time Velocity Sensitivity;119;12588;2;;raw = v + 64;;;A
+AWM2 element;1;AEG Time Key Follow;121;12590;2;;raw = v + 64;;;A
+AWM2 element;1;Amp Scaling Center Key;123;12592;2;;note;;;S
+AWM2 element;1;Amp Scaling Break Point 1;125;12594;2;;note;;;S
+AWM2 element;1;Amp Scaling Break Point 2;127;12596;2;;note;;;A
+AWM2 element;1;Amp Scaling Break Point 3;129;12598;2;;note;;;S
+AWM2 element;1;Amp Scaling Break Point 4;131;12600;2;;note;;;S
+AWM2 element;1;Amp Scaling Offset 1;133;12602;2;;raw = v + 128;;;S
+AWM2 element;1;Amp Scaling Offset 2;135;12604;2;;raw = v + 128;;;S
+AWM2 element;1;Amp Scaling Offset 3;137;12606;2;;raw = v + 128;;;A
+AWM2 element;1;Amp Scaling Offset 4;139;12608;2;;raw = v + 128;;;A
+AWM2 element;1;Level Key Follow;141;12610;2;;raw = v + 64;;;A
+AWM2 element;1;AEG Release Adjustment;143;12612;2;;raw = v + 64;;;S
+AWM2 element;1;Coarse Tune;149;12618;2;;raw = v + 64, 16–112 (±48);;;A
+AWM2 element;1;Fine Tune;151;12620;2;;raw = v + 64;;;A
+AWM2 element;1;Pitch Velocity Sensitivity;153;12622;2;;raw = v + 64;;;A
+AWM2 element;1;Random Pitch Depth;155;12624;2;;0–127;;;A
+AWM2 element;1;Pitch Key Follow;157;12626;2;;raw 64 = 0 %;;;A
+AWM2 element;1;Pitch Key Follow Center Key;159;12628;2;;note;;;S
+AWM2 element;1;Fine Scaling Sensitivity;161;12630;2;;raw = v + 64;;;S
+AWM2 element;1;PEG Hold Time;163;12632;2;;0–127;;;A
+AWM2 element;1;PEG Attack Time;165;12634;2;;0–127;;;A
+AWM2 element;1;PEG Decay 1 Time;167;12636;2;;0–127;;;A
+AWM2 element;1;PEG Decay 2 Time;169;12638;2;;0–127;;;A
+AWM2 element;1;PEG Release Time;171;12640;2;;0–127;;;S
+AWM2 element;1;PEG Hold Level;173;12642;2;;raw = v + 128;;;S
+AWM2 element;1;PEG Attack Level;175;12644;2;;raw = v + 128;;;A
+AWM2 element;1;PEG Decay 1 Level;177;12646;2;;raw = v + 128;;;A
+AWM2 element;1;PEG Decay 2 Level;179;12648;2;;raw = v + 128;;;A
+AWM2 element;1;PEG Release Level;181;12650;2;;raw = v + 128;;;S
+AWM2 element;1;PEG Depth;183;12652;2;;raw = v + 64;;;A
+AWM2 element;1;PEG Time Velocity Segment;185;12654;2;;0–4;;;R
+AWM2 element;1;PEG Time Velocity Sensitivity;187;12656;2;;raw = v + 64;;;A
+AWM2 element;1;PEG Depth Velocity Sensitivity;189;12658;2;;raw = v + 64;;;A
+AWM2 element;1;PEG Depth Velocity Curve;191;12660;2;;0–4;;;A
+AWM2 element;1;PEG Time Key Follow;193;12662;2;;raw = v + 64;;;A
+AWM2 element;1;(unnamed field);195;12664;2;;ESP saves ≥ 124 (not exposed in the ESP UI);;;S
+AWM2 element;1;Filter Type;201;12670;2;;"enum as FM-X Filter Type (0 LPF24D … 21 Thru) (list per Yamaha MODX M Data List; a written 20 was saved as 15)";;;A
+AWM2 element;1;Filter Cutoff;203;12672;2;;u16 0–1023 (high byte 0–3) (high byte in use);;;A
+AWM2 element;1;Filter Cutoff Velocity Sensitivity;205;12674;2;;raw = v + 64;;;A
+AWM2 element;1;Filter Resonance;207;12676;2;;0–127;;;A
+AWM2 element;1;Filter Resonance Velocity Sensitivity;209;12678;2;;raw = v + 64;;;A
+AWM2 element;1;HPF Cutoff;211;12680;2;;u16 0–1023 (high byte 0–3) (high byte in use);;;A
+AWM2 element;1;Filter Distance;213;12682;2;;raw = v + 128;;;S
+AWM2 element;1;Filter Gain;215;12684;2;;"u16, 0.375 dB/step, 230 ≈ 0 dB (96 → −51 dB, 192 → −15 dB, 255 → +9 dB; 1–64 silent)";;;A
+AWM2 element;1;FEG Hold Time;217;12686;2;;0–127;;;A
+AWM2 element;1;FEG Attack Time;219;12688;2;;0–127;;;A
+AWM2 element;1;FEG Decay 1 Time;221;12690;2;;0–127;;;S
+AWM2 element;1;FEG Decay 2 Time;223;12692;2;;0–127;;;A
+AWM2 element;1;FEG Release Time;225;12694;2;;0–127;;;S
+AWM2 element;1;FEG Hold Level;227;12696;2;;raw = v + 128;;;S
+AWM2 element;1;FEG Attack Level;229;12698;2;;raw = v + 128;;;A
+AWM2 element;1;FEG Decay 1 Level;231;12700;2;;raw = v + 128;;;A
+AWM2 element;1;FEG Decay 2 Level;233;12702;2;;raw = v + 128;;;A
+AWM2 element;1;FEG Release Level;235;12704;2;;raw = v + 128;;;S
+AWM2 element;1;FEG Depth;237;12706;2;;raw = v + 64;;;A
+AWM2 element;1;FEG Time Velocity Segment;239;12708;2;;0–4;;;R
+AWM2 element;1;FEG Time Velocity Sensitivity;241;12710;2;;raw = v + 64;;;A
+AWM2 element;1;FEG Depth Velocity Sensitivity;243;12712;2;;raw = v + 64;;;A
+AWM2 element;1;FEG Depth Velocity Curve;245;12714;2;;0–4;;;R
+AWM2 element;1;FEG Time Key Follow;247;12716;2;;raw = v + 64;;;A
+AWM2 element;1;Filter Scaling Center Key;249;12718;2;;note;;;S
+AWM2 element;1;Filter Scaling Break Point 1;251;12720;2;;note;;;S
+AWM2 element;1;Filter Scaling Break Point 2;253;12722;2;;note;;;A
+AWM2 element;1;Filter Scaling Break Point 3;255;12724;2;;note;;;S
+AWM2 element;1;Filter Scaling Break Point 4;257;12726;2;;note;;;S
+AWM2 element;1;Filter Scaling Cutoff Offset 1;259;12728;2;;raw = v + 128;;;S
+AWM2 element;1;Filter Scaling Cutoff Offset 2;261;12730;2;;raw = v + 128;;;S
+AWM2 element;1;Filter Scaling Cutoff Offset 3;263;12732;2;;raw = v + 128;;;A
+AWM2 element;1;Filter Scaling Cutoff Offset 4;265;12734;2;;raw = v + 128;;;A
+AWM2 element;1;Filter Cutoff Key Follow;267;12736;2;;;;;A
+AWM2 element;1;HPF Cutoff Key Follow;269;12738;2;;raw = v + 64;;;A
+AWM2 element;1;Element EQ Type;271;12740;2;;0–5;;;A
+AWM2 element;1;Element EQ Q;273;12742;2;;0–31;;;R
+AWM2 element;1;Element EQ Low Frequency;275;12744;2;;;;;A
+AWM2 element;1;Element EQ Low Gain;277;12746;2;;32–96 (±12 dB, 2.667 raw/dB);;;A
+AWM2 element;1;Element EQ High Frequency;279;12748;2;;131–241;;;A
+AWM2 element;1;Element EQ High Gain;281;12750;2;;32–96 (±12 dB, 2.667 raw/dB);;;A
+AWM2 element;1;Element LFO Wave;283;12752;2;;0 Saw, 1 Triangle, 2 Square;;;A
+AWM2 element;1;Element LFO Key On Reset;285;12754;2;;0/1;;;S
+AWM2 element;1;Element LFO Delay;287;12756;2;;0–127;;;A
+AWM2 element;1;Element LFO Speed (normal);289;12758;2;;0–63;;;S
+AWM2 element;1;Element LFO Amp Mod Depth;291;12760;2;;0–127;;;A
+AWM2 element;1;Element LFO Pitch Mod Depth;293;12762;2;;0–127;;;A
+AWM2 element;1;Element LFO Filter Mod Depth;295;12764;2;;0–127;;;A
+AWM2 element;1;Element LFO Fade In Time;297;12766;2;;0–127;;;A
+AWM2 element;1;Element LFO Phase Offset;299;12768;2;;0–5;;;R
+AWM2 element;1;Element LFO Destination 1 Depth Ratio;301;12770;2;;0–127;;;S
+AWM2 element;1;Element LFO Destination 2 Depth Ratio;303;12772;2;;0–127;;;S
+AWM2 element;1;Element LFO Destination 3 Depth Ratio;305;12774;2;;0–127;;;S
+AWM2 element;1;Element LFO Speed (extended);307;12776;2;;0–127 (0 = static, 127 = very fast);;;A
+Drum key;1;Drum Key Switch;0;12469;2;;0/1;;;A
+Drum key;1;(reserved, must be 0);2;12471;2;;"0 (non-zero silences the key; ESP saves 0)";;;A
+Drum key;1;Receive Note Off;4;12473;2;;0/1;;;S
+Drum key;1;Key Assign Mode;6;12475;2;;0 Single, 1 Multi;;;S
+Drum key;1;Alternate Group;8;12477;2;; (ESP saves the value unclamped);;;S
+Drum key;1;Waveform Number;10;12479;2;;u16, high byte 0–29 (high byte in use);;;A
+Drum key;1;Pan;12;12481;2;;raw = v + 64;;;A
+Drum key;1;Random Pan;14;12483;2;;0–127;;;A
+Drum key;1;Alternate Pan;16;12485;2;;raw = v + 64;;;A
+Drum key;1;(unnamed field);18;12487;2;;0–127;;;S
+Drum key;1;(unnamed field);20;12489;2;;default 64;;;S
+Drum key;1;Drum Key Connect;22;12491;2;;0 Thru, 1 InsA, 2 InsB;;;A
+Drum key;1;(unnamed field);24;12493;2;;default 64;;;S
+Drum key;1;Level;26;12495;2;;0–127;;;A
+Drum key;1;Level Velocity Sensitivity;28;12497;2;;raw = v + 64 (strong effect, as element rel 93);;;A
+Drum key;1;AEG Attack Time;30;12499;2;;0–127;;;A
+Drum key;1;AEG Decay 1 Time;32;12501;2;;0–127;;;A
+Drum key;1;AEG Decay 2 Time;34;12503;2;;0–127;;;A
+Drum key;1;AEG Decay 1 Level;36;12505;2;;0–127;;;A
+Drum key;1;Coarse Tune;38;12507;2;;raw = v + 64, 16–112 (±48);;;A
+Drum key;1;Fine Tune;40;12509;2;;raw = v + 64;;;A
+Drum key;1;Pitch Velocity Sensitivity;42;12511;2;;raw = v + 64;;;A
+Drum key;1;Filter Cutoff;44;12513;2;;u16 0–1023 (high byte 0–3) (high byte in use);;;A
+Drum key;1;Filter Cutoff Velocity Sensitivity;46;12515;2;;raw = v + 64;;;A
+Drum key;1;Filter Resonance;48;12517;2;;0–127;;;A
+Drum key;1;HPF Cutoff;50;12519;2;;u16 0–1023 (high byte 0–3) (high byte in use);;;A
+Drum key;1;EQ Type;52;12521;2;;0–5;;;A
+Drum key;1;EQ Q;54;12523;2;;0–31 (same range as the element EQ Q);;;R
+Drum key;1;EQ Low Frequency;56;12525;2;;;;;A
+Drum key;1;EQ Low Gain;58;12527;2;;32–96 (±12 dB, 2.667 raw/dB);;;A
+Drum key;1;EQ High Frequency;60;12529;2;;131–241;;;A
+Drum key;1;EQ High Gain;62;12531;2;;32–96 (±12 dB, 2.667 raw/dB);;;A

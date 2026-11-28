@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>YSFC Forge Library Builder v15.92 — Y2L/Y2U Merge (+ X7L/X8L transcode) för MODX M / Montage M</title>
+  <title>YSFC Forge Library Builder v15.93 — Y2L/Y2U Merge (+ X7L/X8L transcode) för MODX M / Montage M</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
 
@@ -718,7 +718,7 @@
 <h1>
   YSFC Forge Library Builder
   <span class="sep">│</span>
-  <span class="ver">v15.92</span>
+  <span class="ver">v15.93</span>
   <span class="sep">│</span>
   Y2L · Y2U · X7L · X8L → Y2L/Y2U · X7L export
   <span class="spacer"></span>
@@ -1085,14 +1085,10 @@
 </div><!-- /grid-main -->
 
 <script>
-// v15.92 TEST_PENDING regression safety fix.
-// No active mapping change when the real ESP Init element template is available.
-// Removes the dormant fallback corruption of AWM2 rel 265..296.
-
-// v15.92 ESP_VERIFIED checkpoint (2026-09-10).
-// No new mapping behavior vs v15.81.
-// Verified in MODX M ESP: Performance Pan for X7L 4.0.5 / X8L 5.0.1 and
-// active-DPFM-authoritative AWM2 user-waveform dependency selection.
+// Modern (MODX M / MONTAGE M / ESP) blob layout follows the ESP-measured
+// engine pool: S = 6701 + P*5765 - 6, block = 00 + u32 BE magic + data,
+// AWM2 magic = element slots (8/16/32/64/128, block 4 + 313*n bytes)
+// (docs/ESP_ENGINE_REFERENCE.md).
 
 /* ============================================================
    YSFC Forge Library Builder — Y2L/Y2U/X7L/X8L → Y2L/Y2U/X7L merge
@@ -2521,9 +2517,8 @@ function applyI18n() {
   // [ID] indexes the EWFM/EWIM catalog), 0x00 = preset/ROM (ignored).
   // [ID] is a single byte; XX YY vary (00 00 or 00 01) — both matched.
   //
-  // The earlier element-arithmetic model (blob-rel 12520, stride 313)
-  // was WRONG on real multi-part performances (read parameter bytes as
-  // ids). It is replaced entirely by the signature scan below.
+  // Element arithmetic from a fixed base is only valid for part 1 of a
+  // one-part performance; the signature scan below works for every part.
   //
   // RENUMBERING (proven): a valid Y2L requires catalog IDs to be a
   // contiguous sequence. ESP compacts the referenced set: sort the
@@ -5436,11 +5431,12 @@ function applyI18n() {
   const _Y2L_PSB  = 5765;
   const _Y2L_PFX  = new Uint8Array([0,0,0,0x15]);
 
-  // Engine block sizes (verified against ysfc_serializer.py ENGINE_BLOCK_FIRST)
-  const _AWM2_ENG_SIZE = 2503;   // 3 + 7*313 + 309
+  // Engine data sizes = block size in the pool − 5 (00 + u32 BE magic)
+  const _AWM2_ENG_SIZE = 2503;   // 8 element slots: 313*8 − 1
   const _FMX_ENG_SIZE  = 1143;
-  const _DRUM_ENG_SIZE = 4963;   // 3-byte header + 72×68-byte keys + truncated last key
-  // Per-part engine separator (5 bytes): 00 00 00 <magic> 00
+  const _DRUM_ENG_SIZE = 4963;   // 73 × (u32 64 + 64 bytes) − 1
+  // Between two engine regions: 00 00 00 <magic> + the next block's first data byte
+  // (the low three bytes of the u32 magic, the magic, ESP rel 0 of the next block).
   const _ENG_MAGIC = { awm2: 0x08, fmx: 0x52, drum: 0x49, anx: 0x6e };
 
   // Engine type byte at blob[6700]
@@ -5459,6 +5455,14 @@ function applyI18n() {
   const _Y2L_ENGINE_SIZE = { 0: 2503, 1: 4963, 2: 1143, 3: 684 };
   const _ENGINE_MAGIC_TO_TYPE = { 0x08: 0, 0x49: 1, 0x52: 2, 0x6e: 3 };
   const _ENGINE_TYPE_TO_MAGIC = { 0: 0x08, 1: 0x49, 2: 0x52, 3: 0x6e };
+  // Long (Y2L) layout: AWM2 parts may hold 8, 16, 32, 64 or 128 element slots;
+  // the magic is the slot count and the engine data is 313*n − 1 bytes.
+  const _AWM2_SLOT_MAGICS = [0x08, 0x10, 0x20, 0x40, 0x80];
+  function _y2lEngineSizeByMagic(magic) {
+    if (_AWM2_SLOT_MAGICS.includes(magic)) return 313 * magic - 1;
+    const t = _ENGINE_MAGIC_TO_TYPE[magic];
+    return t == null ? 0 : _Y2L_ENGINE_SIZE[t];
+  }
 
   function _plusByte(v, add) { return ((v || 0) + add) & 0xff; }
 
@@ -5658,17 +5662,18 @@ function applyI18n() {
   function _validateLongEngineRegion(blob, nParts, engineStart, firstType) {
     if (!blob || !(nParts >= 1 && nParts <= 16) || firstType < 0 || firstType > 3) return false;
     let pos = engineStart;
-    let type = firstType;
+    // The first block's magic is the last byte of the u32 in front of engineStart.
+    let magic = engineStart >= 2 ? blob[engineStart - 2] : _ENGINE_TYPE_TO_MAGIC[firstType];
+    if (firstType !== 0 || !_AWM2_SLOT_MAGICS.includes(magic)) magic = _ENGINE_TYPE_TO_MAGIC[firstType];
     for (let i = 0; i < nParts; i++) {
-      const sz = _Y2L_ENGINE_SIZE[type];
+      const sz = _y2lEngineSizeByMagic(magic);
       if (!sz || pos + sz > blob.length) return false;
       pos += sz;
       if (i < nParts - 1) {
         if (pos + 5 > blob.length) return false;
-        const nextType = _ENGINE_MAGIC_TO_TYPE[blob[pos+3]];
-        if (nextType == null) return false;
+        magic = blob[pos+3];
+        if (!_y2lEngineSizeByMagic(magic)) return false;
         pos += 5;
-        type = nextType;
       }
     }
     return pos === blob.length;
