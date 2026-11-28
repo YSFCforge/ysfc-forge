@@ -280,7 +280,6 @@ When the user saves a performance twice without changes, the following bytes wil
 ```
 Date stamp:           offset 24      (4 bytes)
 Save counter regions: 6715..6725     (~11 bytes)
-Misc internal:        7167-7168, 7419
 ```
 
 These bytes are part of the noise set and are filtered out during binary diff analysis.
@@ -629,22 +628,20 @@ Summary of Ribbon-related fields (all ★★★★★):
 | 57 | sliderDirReverse | bool | 0=Normal |
 | 216 | ribbonGridMode | enum | 0=Continuous |
 
-## 4.4 SuperKnob Link Per Scene ★★★★★
+## 4.4 Assign Knob → Super Knob Link ★★★★★
 
-8 bytes at `blob[40:48]` (one byte per scene), plus a mirror in Scene Struct 1.
+8 bytes at `blob[40:48]`, one per Assign Knob 1–8 (ESP-verified: Assign Knob 3 = abs 42, Assign Knob 5 = abs 44). Scene Struct 1 holds a copy per scene.
 
 | abs | Field | Encoding | Default |
 |---|---|---|---|
-| 40..47 | skLinkScene1..8 | u8 bool | 1=ON |
-| 1717..1724 | (mirror within Scene Struct 1) | u8 bool | 1 |
-
-The mirror is replicated data — updated in parallel.
+| 40 + (k−1) | Assign Knob k → Super Knob link | u8 bool | 1 = On |
+| 1717 + 71·(s−1) + (k−1) | copy for scene s in Scene Struct 1 | u8 bool | 1 |
 
 ```python
-def get_sk_link_addr(scene, mirror=False):
-    """scene = 1..8"""
+def get_sk_link_addr(knob, mirror=False):
+    """knob = Assign Knob 1..8; mirror=True: copy in Scene Struct 1 (scene 1)."""
     base = 1717 if mirror else 40
-    return base + (scene - 1)
+    return base + (knob - 1)
 ```
 
 ## 4.5 Common FX Routing ★★★★★
@@ -861,7 +858,7 @@ UI: **Common / Control / Control Assign**. Routes controllers (Mod Wheel, Assign
 
 **Position:** `[2451:3155]` = 32 slots × 22 bytes, followed by the 24-byte trailer (section 7.7). This is CA_PERF; the slot layout is given in section 7.2 and is shared with CA_PART (Part Common rel 1519).
 
-Evidence: `Test-AWM2-Control-ControlAssign-Source_ModWheel_Detsination1_Volume_CurveType_Bell_Polarity_Bi_Param1_4_Param2_3.Y2L` sets Source = ModWheel (rel +3 = 1), Param1 = 4 (rel +11), Polarity = Bi (rel +15) and writes 3 to both rel +9 and rel +13 (Curve Type Bell and Param2 3).
+Evidence: `Test-AWM2-Control-ControlAssign-Source_ModWheel_Detsination1_Volume_CurveType_Bell_Polarity_Bi_Param1_4_Param2_3.Y2L` sets Source = ModWheel (rel +3 = 1), Param1 = 4 (rel +11), Polarity = Bi (rel +15), Curve Type = Bell (rel +9 = 3) and Param2 = 3 (rel +13).
 
 ---
 
@@ -1182,7 +1179,7 @@ CA_PART_COUNT = 32
 | +15 | polarity | bool 0 = UNI, 1 = BI | 0 |
 | +17 | depth | u16le, raw = depth + 128 | 192 (0xC0) |
 
-Rel +17 varies in active slots (observed 148, 162 and 168) and is written by the Sysex Converter as `depth + 128` from the legacy Ratio value. Its label in the ESP UI is not confirmed. Rel +0 (18) is constant in all observed slots. Rel +9 and +13 both take the value 3 in the Bell/Param2 = 3 test; the curve tests in section 7.9 support Curve Type at +9.
+Rel +17 varies in active slots (observed 148, 162 and 168) and is written by the Sysex Converter as `depth + 128` from the legacy Ratio value. Its label in the ESP UI is not confirmed. Rel +0 (18) is constant in all observed slots. Curve Type at +9 and Param2 at +13 are ESP-verified (Dogleg: +9 = 4, +11 = 7, +13 = 3).
 
 ## 7.3 Difference CA_PERF vs CA_PART
 
@@ -1236,16 +1233,30 @@ Quick reference:
 | 118 | 1 | 374 | Motion Seq Length ("MS Length") | ★★★★★ |
 | 142 | 0 | 142 | (alt Filter Cutoff) | ★★★★★ |
 
-## 7.6 CA CurveType enum (verified subset)
+## 7.6 CA CurveType enum (Preset bank, ESP-verified)
 
-| Value | Curve |
-|---:|---|
-| 0 | Linear |
-| 1 | Concave |
-| 2 | Convex |
+| value | Curve |
+|---|---|
+| 0 | Standard |
+| 1 | Sigmoid |
+| 2 | Threshold |
 | 3 | Bell |
-| 4 | Sigmoid |
-| 5 | Threshold |
+| 4 | Dogleg |
+| 5 | FM |
+| 6 | AM |
+| 7 | M |
+| 8 | Discrete Saw |
+| 9 | Smooth Saw |
+| 10 | Triangle |
+| 11 | Square |
+| 12 | Trapezoid |
+| 13 | Tilt Sine |
+| 14 | Bounce |
+| 15 | Resonance |
+| 16 | Sequence |
+| 17 | Hold |
+| 18 | Harmonic |
+| 19 | Steps |
 
 ## 7.7 Block-end signature (trailer)
 
@@ -2692,7 +2703,7 @@ def build_entr_payload(perf_name, part1_name, max_active_part,
 | Receive Switch (26/26) | COMPLETE | ★★★★★ (except pos 22 = INTERN) |
 | Common Assigns (CA_PERF + CA_PART, 32 slots) | COMPLETE | ★★★★★ |
 | Scene Struct 1 (9 fields × 8 scenes) | COMPLETE | ★★★★★ |
-| Scene Struct 2 (11 fields × 8 scenes) | COMPLETE | ★★★★★ (hypothesis: active-part) |
+| Scene Struct 2 (11 fields × 8 scenes) | COMPLETE | ★★★★★ (per part, ESP-verified) |
 | Master EQ (15 fields) | COMPLETE | 13 × ★★★★★ + 2 × ★★★★☆ (LoMid/HiMid Freq) |
 | Reverb FX (26 fields) | COMPLETE | ★★★★★ |
 | Variation FX (28 fields) | COMPLETE | ★★★★★ |

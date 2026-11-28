@@ -30,7 +30,7 @@ The YSFC binary format (`.Y2L`, `.Y2U`) is not officially documented by Yamaha. 
 
 This approach has been applied iteratively over **2010+ verified test files** to reach the current engine coverage.
 
-The results are in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md).
+The engine, Part Common and Performance Common layouts were then measured directly in Yamaha's Expanded Softsynth Plugin (ESP) running in DawDreamer: every ESP parameter was set to a range of values and the saved state was compared byte by byte, and AWM2 element and Drum key bytes (which ESP does not expose as parameters) were written into the state and verified by rendering audio. The results are in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md).
 
 ### Corpus analysis (advanced method)
 
@@ -323,9 +323,11 @@ While the binary format is mapped (all known parameters verified), the Performan
 The following bytes change on every save regardless of parameter edits (timestamps, internal counters):
 
 ```
-abs 22-24, 60-63, 66, 232, 234, 358, 376, 396-399, 488, 654,
-abs 6715-6716, 6721, 6724-6725, 7167-7168, 7419
+abs 22-24, 60-63, 66, 232, 234, 488,
+abs 6715-6716, 6721, 6724-6725
 ```
+
+Not noise (ESP-verified parameters): 358 Arpeggio Select, 376 Reverb type, 396–399 Reverb parameters 9–10, 654 Motion Seq Select, 7167/7168 Part 1 Arp 3 Type, 7419 Part 1 Scene 1 Kbd Ctrl.
 
 For Drum-specific testing, also add:
 

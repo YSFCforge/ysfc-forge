@@ -1221,7 +1221,7 @@ const DRUM_EQ_TYPES = ['2-Band','P.EQ','Boost6','Boost12','Boost18','Thru'];
 // ═══ Common FX ══════════════════════════════════════════════════════
 const FX_TYPES = {
   0: 'Thru',
-  130: 'SPX Hall', 146: 'SPX Room', 176: 'SPX Stage', 208: 'Gated Reverb', 216: 'Reverse Reverb',
+  128: 'REV-X Hall', 130: 'SPX Hall', 146: 'SPX Room', 176: 'SPX Stage', 208: 'Gated Reverb', 216: 'Reverse Reverb',
   256: 'Cross Delay', 272: 'Tempo Cross Delay', 288: 'Tempo Delay Mono', 296: 'Tempo Delay Stereo',
   304: 'Control Delay', 320: 'Delay LR', 336: 'Delay LCR',
   352: 'Analog Delay Retro', 360: 'Analog Delay Modern',
@@ -2572,7 +2572,7 @@ function renderFX() {
 
   const pd = partDelta(S.currentPart);
   const INSA_LO = PART_BASE + 275 + pd, INSA_HI = PART_BASE + 276 + pd;
-  const INSB_LO = PART_BASE + 332 + pd, INSB_HI = PART_BASE + 333 + pd;
+  const INSB_LO = PART_BASE + 331 + pd, INSB_HI = PART_BASE + 332 + pd;
   // Binary-verified Y2L Part Common rel +232 = blob abs 6933 for Part 1.
   // Editor PART_BASE is 6708, hence +225 here. Values: 0=Parallel, 1=A→B, 2=B→A.
   const INS_CONNECTION = PART_BASE + 225 + pd;

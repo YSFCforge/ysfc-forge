@@ -808,15 +808,16 @@ COMMON_SIDE_CHAIN = dict(
     sideChainMaster = 128, # u8 enum 127=OFF (default), 17=Master target ★★★★★
 )
 
-# SuperKnob Link per Scene —★★★★★
-# 8 bytes at [40:48] in Common-area, plus mirror at [1717:1725] within Scene Struct 1
+# Assign Knob → Super Knob link per Assign Knob 1-8 —★★★★★ (ESP-verifierat: Assign 3 = abs 42,
+# Assign 5 = abs 44).
+# 8 bytes at [40:48] in Common-area; [1717:1725] is the copy in Scene Struct 1 (scene 1).
 SUPERKNOB_LINK_BASE = 40
-SUPERKNOB_LINK_SCENE_BASE = 1717 # mirror within Scene Struct 1
-def get_sk_link_addr(scene, mirror=False):
-    """Returns absolute address for SK Link toggle for scene 1-8.
-    mirror=True returns the address within Scene Struct 1 (same data, replicated)."""
+SUPERKNOB_LINK_SCENE_BASE = 1717 # copy within Scene Struct 1
+def get_sk_link_addr(knob, mirror=False):
+    """Returns absolute address of the Super Knob link for Assign Knob 1-8.
+    mirror=True returns the address of the copy within Scene Struct 1."""
     base = SUPERKNOB_LINK_SCENE_BASE if mirror else SUPERKNOB_LINK_BASE
-    return base + (scene - 1)
+    return base + (knob - 1)
 
 # Envelope Follower
 # Master Effect envelope follower (Performance Common) and the per-part
@@ -1075,8 +1076,7 @@ def get_part_insertion_b_param(sub_blob_start: int, param_idx: int) -> int:
 # UI: Common / Control / Control Assign — routea controllers till Performance-parametrar.
 # 32 slots × 22 bytes = 704 bytes totalt vid abs [2451:3155].
 # Verifierat med Test-AWM2-Control-ControlAssign-Source_ModWheel_...
-# Testet skriver 3 i både rel +9 och +13 (Curve Bell, Param2 3); kurvtesterna
-# i CA_PART stöder curve_type vid +9.
+# curve_type vid +9 och param2 vid +13 är ESP-verifierade (Dogleg: +9 = 4, +13 = 3).
 
 CONTROL_ASSIGN_BASE_ABS = 2451   # Common-blob abs
 CONTROL_ASSIGN_STRIDE = 22       # bytes per slot
@@ -1200,7 +1200,7 @@ def get_common_control_assign_slot_addr(slot_idx: int) -> int:
 SUPERKNOB_ASSIGN_BASE_ABS = 674
 SUPERKNOB_ASSIGN_STRIDE = 6
 SUPERKNOB_ASSIGN_COUNT = 8
-SUPERKNOB_MODE_FLAG_ABS = 671   # u8, ändras 2→0 vid Position-justering
+SUPERKNOB_VALUE_ABS = 670       # Super Knob-värde, u16le 0..1023 (Init 512); abs 671 är högbyten (ESP-verifierat)
 SUPERKNOB_ASSIGN_FIELDS_REL = {
     0: ('left_position',  'u16le', '0'),       # Default min
     2: ('mid_position',   'u16le', '512'),     # Default midpoint
@@ -2047,7 +2047,7 @@ SCENE_STRUCT1_FIELDS = dict(
     sceneNoteLimit = 16, # bool default=0 ★★★★★
 )
 
-# Struct 2: Scene per-part Lane snapshots (likely active-part only) — KOMPLETT
+# Struct 2: Scene per-part snapshots — ligger i Part Common (rel 720 + 84·scen), alltså per part
 SCENE_STRUCT2_BASE = 7421
 SCENE_STRUCT2_STRIDE = 84
 
@@ -2064,10 +2064,9 @@ SCENE_STRUCT2_FIELDS = dict(
     sceneNoteLimitHigh = 22, # mirrors live abs 6825, direct (MIDI note) ★★★★★
     sceneNoteShift = 24, # mirrors live abs 6919, center=64 ★★★★★
 )
-# OBS: KbdCtrl och NoteLimit per-part-toggles ligger i Struct 1 (rel 15, 16),
-# inte i Struct 2 — UI-listan är förvirrande på den punkten.
-# Struct 2 är troligen aktiv-part-baserad (84 bytes räcker inte för 16 parts).
-# Kräver verifiering med ren testfil där Part 2 redigeras explicit.
+# OBS: Memory Switches för KbdCtrl och NoteLimit ligger i Struct 1 (rel 15, 16).
+# Partens Kbd Ctrl-värde per scen ligger två byte före sceneSwing (Part rel 718 + 84·scen,
+# ESP-verifierat). Struct 2 ligger i Part Common och finns därför för varje part.
 
 def scene_struct1_abs(field_name: str, scene_idx: int) -> int:
     """Return absolute offset for Scene Struct 1 field. scene_idx: 0..7."""
@@ -2494,7 +2493,8 @@ ANX_PERF_NOISE = {
     # 358 (Arpeggio Select), 376 (Reverb Category) och 654 (Motion Seq Select)
     # är parametrar och ingår inte.
     6724, 6725,                    # Sub-blob 2 timestamp
-    7167, 7168, 7419,              # Arp/Scene edit-counters
+    # 7167/7168 (Part 1 Arp 3 Type) och 7419 (Part 1 Scene 1 Kbd Ctrl) är
+    # parametrar och ingår inte.
 }
 
 # General blob noise (engine-oberoende sub-blob edit-state):

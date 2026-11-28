@@ -1764,6 +1764,16 @@ function applyI18n() {
 
 (() => {
 
+  // v15.93: ESP-verified M-generation layout (2026-11-28).
+  //          AWM2 Element Count 1–128 in long and short layouts; short-layout
+  //          engine types from the link marker, AN-X 601/639-byte short engines
+  //          and the three new AN-X flags after the existing 36.
+  //          Classic Part Control Assign: CA_PART slots start at rel+1519 (header
+  //          18, fields at +1 … +17); file order [switch, source, destination,
+  //          curve bank, curve type, param 1, param 2, polarity, ratio];
+  //          destination +1 from 49; depth = ratio ×2; scene block length
+  //          derived from the header (168 / 176). Classic Insertion parameters
+  //          are u16 little-endian. Checked against ESP's own X7L/Y2L imports.
   // v15.92: ESP_VERIFIED Part Control Assign checkpoint (2026-09-09).
   //          No mapping behavior changes vs v15.77. The full directly verified
   //          14-destination Part Control Assign subset has now passed controlled
@@ -4935,11 +4945,21 @@ function applyI18n() {
         const manyLen = isX8 ? 275 : 274;
         const manyStart = 32;
         const sceneStart = manyStart + manyLen;
-        const sceneLen = Math.max(0, Math.min(176, ph.length - sceneStart));
+        // Scene block length follows from the header length: the tail is
+        // 8 × 17 assignable-knob names + 16 × 9 control boxes. Measured:
+        // 4.0.2 = 8 × 21 = 168, 4.0.5 = 8 × 22 = 176 (knob names decode
+        // cleanly and control boxes match ESP's own X7L import).
+        const headerTail = 8 * 17 + 16 * 9;
+        const derivedSceneLen = ph.length - sceneStart - headerTail;
+        const geometryVerified = derivedSceneLen === 168 || derivedSceneLen === 176;
+        const sceneLen = geometryVerified
+          ? derivedSceneLen
+          : Math.max(0, Math.min(176, ph.length - sceneStart));
         const assignStart = sceneStart + sceneLen;
         const ctrlStart = assignStart + 8 * 17;
         return {
           raw: ph,
+          geometryVerified,
           many: ph.slice(manyStart, Math.min(ph.length, manyStart + manyLen)),
           scenes: ph.slice(sceneStart, Math.min(ph.length, sceneStart + sceneLen)),
           assignKnobs: ph.slice(assignStart, Math.min(ph.length, assignStart + 8 * 17)),
@@ -5548,6 +5568,7 @@ function applyI18n() {
       [1195, [0x00, 0x64, 0x00, 0x40, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x40, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x40]],
     ]);
     const replacements = new Map([
+      [65, [0x01]],   // 1 in every ESP state (Init and ESP's short→long import); short sources hold 0
       [393, [0x64]],
       [655, [0x50]],
     ]);
@@ -5593,42 +5614,87 @@ function applyI18n() {
     return new Uint8Array(out);
   }
 
+  // MONTAGE M 4.1.0 short-layout AN-X engines are 38 bytes shorter (601) than
+  // 4.1.1 (639): the final section is missing. ESP's own short→long import
+  // fills it with this constant (identical in all 13 AN-X blocks of
+  // AN-Xpansion.Y2L; long-layout data offsets 646–683).
+  const _ANX_410_TAIL = [
+    0, 0, 0, 0, 34, 0, 0, 0, 1, 128, 0, 128, 0, 128, 0, 1, 0, 0, 0, 160,
+    0, 0, 0, 160, 0, 0, 1, 2, 0, 208, 0, 0, 0, 0, 0, 0, 0, 0
+  ];
+
   function expandShortANXEngineToLong(shortEng) {
-    if (!shortEng || shortEng.length !== 639) return shortEng;
+    if (!shortEng || (shortEng.length !== 639 && shortEng.length !== 601)) return shortEng;
     const s = shortEng;
     const out = [];
     const pushRange = (a, b) => { for (let i = a; i < b; i++) out.push(s[i] & 0xff); };
 
-    // X2L AN-X uses a compact engine block. The long Y2L form adds the same
-    // modern flag groups at fixed oscillator/filter/control sections.
-    pushRange(0, 116);   out.push(_plusByte(s[116], 3), 1, 1, 1);
-    pushRange(117, 156); out.push(_plusByte(s[156], 6));
+    // Short-layout AN-X uses a compact engine block. The long Y2L form adds the
+    // same modern flag groups at fixed oscillator/filter/control sections.
+    // Each flag group grows from 36 to 39 on/off flags: the count byte gets +3
+    // and the three new flags (1) follow the existing 36, as in ESP's own
+    // import and in the FM-X expansion above.
+    const flags = (cnt) => {
+      out.push(_plusByte(s[cnt], 3));
+      pushRange(cnt + 1, cnt + 37);
+      out.push(1, 1, 1);
+    };
+    pushRange(0, 116);   flags(116);
+    pushRange(153, 156); out.push(_plusByte(s[156], 6));
     pushRange(157, 229); out.push(0x7f, 0x00, 0x7f, 0x00, 0x7f);
-    pushRange(229, 232); out.push(0x00, _plusByte(s[232], 3), 1, 1, 1);
-    pushRange(233, 272); out.push(_plusByte(s[272], 6));
+    pushRange(229, 232); out.push(0x00); flags(232);
+    pushRange(269, 272); out.push(_plusByte(s[272], 6));
     pushRange(273, 345); out.push(0x7f, 0x00, 0x7f, 0x00, 0x7f);
-    pushRange(345, 348); out.push(0x00, _plusByte(s[348], 3), 1, 1, 1);
-    pushRange(349, 388); out.push(_plusByte(s[388], 6));
+    pushRange(345, 348); out.push(0x00); flags(348);
+    pushRange(385, 388); out.push(_plusByte(s[388], 6));
     pushRange(389, 461); out.push(0x7f, 0x00, 0x7f, 0x00, 0x7f, 0x00);
-    pushRange(461, 468); out.push(_plusByte(s[468], 3), 1, 1, 1);
-    pushRange(469, 508); out.push(_plusByte(s[508], 6));
+    pushRange(461, 468); flags(468);
+    pushRange(505, 508); out.push(_plusByte(s[508], 6));
     pushRange(509, 533); out.push(0x7f, 0x00, 0x7f, 0x00, 0x7f);
-    pushRange(533, 536); out.push(0x00, _plusByte(s[536], 3), 1, 1, 1);
-    pushRange(537, 576); out.push(_plusByte(s[576], 6));
+    pushRange(533, 536); out.push(0x00); flags(536);
+    pushRange(573, 576); out.push(_plusByte(s[576], 6));
     pushRange(577, 600); out.push(0x00, 0x7f, 0x00, 0x7f, 0x00, 0x7f);
-    pushRange(600, 639);
+    if (s.length === 639) pushRange(600, 639);
+    else { for (const b of _ANX_410_TAIL) out.push(b); pushRange(600, 601); }
     return new Uint8Array(out);
   }
 
   function expandShortModernEngineRegionToLong(src, nParts, engineStart, firstType) {
     let pos = engineStart;
     let type = firstType;
+    let magic = src[engineStart - 2];
     const out = [];
     const pushBytes = (arr) => { for (const b of arr) out.push(b & 0xff); };
+    const fail = (msg) => { throw new Error(`Short-layout engine region: ${msg}`); };
+
+    // Engine type of part i+1 comes from part i's link marker (short Part
+    // Common rel 5619 = 1, rel 5620 = 0 AWM2 / 1 Drum / 2 FM-X / 3 AN-X),
+    // not from the magic: 73/82/110 are also valid AWM2 Element Counts.
+    // AWM2 engines are 313·n − 1 bytes in both layouts (n = magic =
+    // Element Count); ESP's own short→long conversion keeps n (e.g. 18).
+    const nextTypeOf = (i) => {
+      const p = _X2L_CMN + i * _X2L_PSB;
+      return src[p + 5619] === 1 ? src[p + 5620] : null;
+    };
+    // AN-X: 639 bytes (4.1.1) or 601 bytes (4.1.0). Pick the size after which
+    // the next engine header (00 00 00 magic) follows, or the blob ends.
+    const fitsAt = (i, end) => {
+      if (i === nParts - 1) return end === src.length;
+      if (end + 5 > src.length) return false;
+      if (src[end] !== 0 || src[end + 1] !== 0 || src[end + 2] !== 0) return false;
+      const nt = nextTypeOf(i), nm = src[end + 3];
+      return nt === 0 ? (nm >= 1 && nm <= _AWM2_ELEMENT_MAX) : nm === _ENGINE_TYPE_TO_MAGIC[nt];
+    };
+    const sizeOf = (t, m, i) => {
+      if (t === 0) return (m >= 1 && m <= _AWM2_ELEMENT_MAX) ? 313 * m - 1 : 0;
+      if (t === 3) return [639, 601].find((sz) => fitsAt(i, pos + sz)) || 0;
+      return _X2L_ENGINE_SIZE[t];
+    };
 
     for (let i = 0; i < nParts; i++) {
-      const sz = _X2L_ENGINE_SIZE[type];
-      if (!sz || pos + sz > src.length) return src.subarray(engineStart);
+      const sz = sizeOf(type, magic, i);
+      if (!sz) fail(`part ${i + 1}: invalid engine type ${type} / magic ${magic}`);
+      if (pos + sz > src.length) fail(`part ${i + 1}: engine block exceeds the blob`);
       const shortEng = src.subarray(pos, pos + sz);
       let longEng = shortEng;
       if (type === 2) longEng = expandShortFMXEngineToLong(shortEng);
@@ -5637,13 +5703,18 @@ function applyI18n() {
       pos += sz;
 
       if (i < nParts - 1) {
-        if (pos + 5 > src.length) return src.subarray(engineStart);
+        if (pos + 5 > src.length) fail(`part ${i + 2}: missing engine header`);
         const sep = src.subarray(pos, pos + 5);
-        const nextType = _ENGINE_MAGIC_TO_TYPE[sep[3]];
-        if (nextType == null) return src.subarray(engineStart);
-        pushBytes([0x00, 0x00, 0x00, _ENGINE_TYPE_TO_MAGIC[nextType], 0x00]);
+        const nextType = nextTypeOf(i);
+        if (nextType == null || nextType < 0 || nextType > 3) fail(`part ${i + 1}: no link marker`);
+        const nextMagic = sep[3];
+        if (nextType !== 0 && nextMagic !== _ENGINE_TYPE_TO_MAGIC[nextType]) {
+          fail(`part ${i + 2}: magic ${nextMagic} does not match engine type ${nextType}`);
+        }
+        pushBytes([0x00, 0x00, 0x00, nextMagic, sep[4]]);
         pos += 5;
         type = nextType;
+        magic = nextMagic;
       }
     }
     return new Uint8Array(out);
@@ -6131,79 +6202,93 @@ function applyI18n() {
     }
   }
 
-  // ── v15.92 Classic Part Control Assign ───────────────────────────────
-  // Directly verified legacy Part destination subset from the earlier
-  // source-vs-WebMIDI/ESP reconciliation. Do not extrapolate a general rule.
+  // ── Classic Part Control Assign ──────────────────────────────────────
+  // Legacy Part destination pairs verified against WebMIDI and ESP. Other
+  // values follow the "+1 from 49" rule below (same as the SysEx Converter;
+  // confirmed by ESP's X7L import).
   const _X_PART_CA_DEST_TO_M = Object.freeze({
     2:2, 5:5, 8:8, 11:11, 25:25,
     49:50, 53:54, 54:55, 59:60, 67:68,
     74:75, 77:78, 84:85, 85:86
   });
 
+  // Classic X7L/X8L part control box (9 bytes), as stored in the file and
+  // confirmed against ESP's own X7L import (PSC FullConcGrand *1):
+  //   +0 Switch (0/1), +1 Source, +2 Destination, +3 Curve Bank,
+  //   +4 Curve Type, +5 Param 1, +6 Param 2, +7 Polarity, +8 Ratio.
+  // Destination: the M list inserts "(reserved)" at 49, so legacy 49 and up
+  // move by one (13→13, 49→50, 59→60 in the ESP import). Depth = Ratio × 2.
+  function _xClassicPartCaDest(v) {
+    return Object.prototype.hasOwnProperty.call(_X_PART_CA_DEST_TO_M, v)
+      ? _X_PART_CA_DEST_TO_M[v]
+      : (v >= 49 ? v + 1 : v);
+  }
+
+  function _xClassicPartCaRow(c, i) {
+    const so = i * 9;
+    return {
+      enabled: (c[so + 0] & 0x7f) !== 0,
+      source: c[so + 1] & 0x7f,
+      dest: _xClassicPartCaDest(c[so + 2] & 0x7f),
+      curveBank: c[so + 3] & 0x7f,
+      curveType: c[so + 4] & 0x7f,
+      param1: c[so + 5] & 0x7f,
+      param2: c[so + 6] & 0x7f,
+      polarity: c[so + 7] & 0x7f,
+      depth: Math.max(0, Math.min(254, (c[so + 8] & 0x7f) * 2))
+    };
+  }
+
   function _xApplyClassicPartControlAssign(psb, part) {
     const c = part?.header?.controlBoxes;
-    if (!psb || !c || c.length < 16 * 9) return 0;
+    if (!psb || !c || c.length < 16 * 9 || !part.header.geometryVerified) return 0;
     const w16 = (rel, v) => {
       if (rel < 0 || rel + 1 >= psb.length) return;
       const x = Math.max(0, Math.min(0xffff, v == null ? 0 : v));
       psb[rel] = x & 0xff;
       psb[rel + 1] = (x >> 8) & 0xff;
     };
-    const BASE = 1520, STRIDE = 22;
+    const BASE = 1519, STRIDE = 22;   // slot start (header 18); fields at +1, +3, … (ESP-verified)
     let written = 0;
 
     for (let i = 0; i < 16; i++) {
-      const so = i * 9;
-      const legacyDest = ((c[so + 1] & 0x7f) << 7) | (c[so + 2] & 0x7f);
-      const enabled = legacyDest !== 0;
+      const r = _xClassicPartCaRow(c, i);
       const rb = BASE + i * STRIDE;
-
-      // The modern CA_PART row is 9 u16 values embedded at odd byte offsets:
-      // Enable, Source, Destination, Curve Bank, Curve Type, Param1, Param2,
-      // Polarity, Depth. Disabled Yamaha rows retain the template destination.
-      w16(rb + 1, enabled ? 1 : 0);
-      w16(rb + 3, c[so + 0] & 0x7f);
-      if (enabled && Object.prototype.hasOwnProperty.call(_X_PART_CA_DEST_TO_M, legacyDest)) {
-        w16(rb + 5, _X_PART_CA_DEST_TO_M[legacyDest]);
-        written++;
-      }
-      w16(rb + 7,  c[so + 3] & 0x7f);
-      w16(rb + 9,  c[so + 4] & 0x7f);
-      w16(rb + 11, c[so + 5] & 0x7f);
-      w16(rb + 13, c[so + 6] & 0x7f);
-      w16(rb + 15, c[so + 7] & 0x7f);
-      w16(rb + 17, Math.max(0, Math.min(254, (c[so + 8] & 0x7f) * 2)));
+      // Modern CA_PART row: 9 u16 values at odd offsets. Inactive rows are
+      // written the same way; ESP's import gives Source 1, Destination 1,
+      // Param 1 5 and Depth 192 there, which is what the classic defaults decode to.
+      w16(rb + 1,  r.enabled ? 1 : 0);
+      w16(rb + 3,  r.source);
+      w16(rb + 5,  r.dest);
+      w16(rb + 7,  r.curveBank);
+      w16(rb + 9,  r.curveType);
+      w16(rb + 11, r.param1);
+      w16(rb + 13, r.param2);
+      w16(rb + 15, r.polarity);
+      w16(rb + 17, r.depth);
+      if (r.enabled) written++;
     }
     return written;
   }
 
   function _xValidateClassicPartControlAssign(psb, part) {
     const c = part?.header?.controlBoxes;
-    if (!psb || !c || c.length < 16 * 9) return true;
+    if (!psb || !c || c.length < 16 * 9 || !part.header.geometryVerified) return true;
     const r16 = (rel) => (psb[rel] | (psb[rel + 1] << 8)) >>> 0;
-    const BASE = 1520, STRIDE = 22;
+    const BASE = 1519, STRIDE = 22;
 
     for (let i = 0; i < 16; i++) {
-      const so = i * 9;
-      const legacyDest = ((c[so + 1] & 0x7f) << 7) | (c[so + 2] & 0x7f);
-      if (!legacyDest) continue;
-      if (!Object.prototype.hasOwnProperty.call(_X_PART_CA_DEST_TO_M, legacyDest)) continue;
-
+      const r = _xClassicPartCaRow(c, i);
       const rb = BASE + i * STRIDE;
-      const expDest = _X_PART_CA_DEST_TO_M[legacyDest] >>> 0;
-      const expSource = c[so + 0] & 0x7f;
-      const expDepth = Math.max(0, Math.min(254, (c[so + 8] & 0x7f) * 2));
-
-      const gotEnable = r16(rb + 1);
-      const gotSource = r16(rb + 3);
-      const gotDest = r16(rb + 5);
-      const gotDepth = r16(rb + 17);
-      if (gotEnable !== 1 || gotSource !== expSource ||
-          gotDest !== expDest || gotDepth !== expDepth) {
+      const got = {
+        enabled: r16(rb + 1), source: r16(rb + 3), dest: r16(rb + 5), depth: r16(rb + 17)
+      };
+      if (got.enabled !== (r.enabled ? 1 : 0) || got.source !== r.source ||
+          got.dest !== r.dest || got.depth !== r.depth) {
         throw new Error(
           `Part Control Assign serialization failed at record ${i + 1}: ` +
-          `legacy dest ${legacyDest} -> expected ${expDest}, got ${gotDest}; ` +
-          `source ${gotSource}/${expSource}, depth ${gotDepth}/${expDepth}.`
+          `enable ${got.enabled}/${r.enabled ? 1 : 0}, source ${got.source}/${r.source}, ` +
+          `dest ${got.dest}/${r.dest}, depth ${got.depth}/${r.depth}.`
         );
       }
     }
@@ -6246,9 +6331,11 @@ function applyI18n() {
     // modern Y2L uses 8 records × 21 bytes at rel+1348, where only the first
     // 16 bytes are the visible text. Preserve the modern template's five-byte
     // trailer for every record instead of copying classic record metadata.
-    // Older 4.0.x Montage variants have different scene/header geometry, so
-    // fail closed there until their assignable-name block location is proven.
-    if ((String(version || '') === '4.0.5' || String(version || '') === '5.0.1') &&
+    // Older 4.0.x Montage variants use an 8 × 21 scene block; the parser derives
+    // the block length from the header and sets geometryVerified when it is
+    // 168 or 176 bytes (4.0.2 names decode cleanly at that position).
+    if ((h.geometryVerified ||
+         String(version || '') === '4.0.5' || String(version || '') === '5.0.1') &&
         h.assignKnobs && h.assignKnobs.length >= 8 * 17) {
       const srcNames = h.assignKnobs;
       const dstBase = 1348, srcStride = 17, dstStride = 21, nameLen = 16;
@@ -6347,11 +6434,22 @@ function applyI18n() {
     // Per-part insertion FX A/B. Offsets come from Y2L Part Common insertion
     // map: InsA rel+282/+283 + params at +286..+314; InsB rel+338/+339 +
     // params at +342..+370. Classic values sit in manyParameters in the
-    // same order with sparse odd-byte storage.
+    // same order as u16 little-endian pairs starting at odd indices.
     const insA = [[282,141],[283,139],[286,149],[288,151],[290,153],[292,155],[294,157],[296,159],[298,161],[300,163],[302,165],[304,167],[306,169],[308,171],[310,173],[312,175],[314,177]];
     const insB = [[338,199],[339,197],[342,207],[344,209],[346,211],[348,213],[350,215],[352,217],[354,219],[356,221],[358,223],[360,225],[362,227],[364,229],[366,231],[368,233],[370,235]];
-    for (const [rel, mi] of insA) if (mi < m.length) w(rel, g(m, mi));
-    for (const [rel, mi] of insB) if (mi < m.length) w(rel, g(m, mi));
+    // Type: rel +0 (lo) / +1 (hi) single bytes. Parameters (rel ≥ block + 4)
+    // are u16 little-endian in both formats: classic lo at many[mi], hi at
+    // many[mi + 1] (ESP import: 86, 21 → 5462 = Delay 546.2 ms).
+    for (const [rel, mi] of insA) {
+      if (mi >= m.length) continue;
+      w(rel, g(m, mi));
+      if (rel >= 286 && mi + 1 < m.length) w(rel + 1, g(m, mi + 1));
+    }
+    for (const [rel, mi] of insB) {
+      if (mi >= m.length) continue;
+      w(rel, g(m, mi));
+      if (rel >= 342 && mi + 1 < m.length) w(rel + 1, g(m, mi + 1));
+    }
 
     // AWM2 LFO modulation-control matrix in Part Common.
     if (m.length > 66) w(500, g(m, 66));
@@ -6387,9 +6485,8 @@ function applyI18n() {
       w(dst + 12, 128); // sceneSmooth / Part MS Smooth mirror
     }
 
-    // v15.92: complete modern CA_PART row encoding for the directly verified
-    // legacy destination subset. Unsupported active destinations remain on
-    // the valid template destination until separately reconciled.
+    // Modern CA_PART rows for all 16 classic control boxes (switch, source,
+    // destination, curve, params, polarity, depth), checked by the validator.
     _xApplyClassicPartControlAssign(psb, part);
     _xValidateClassicPartControlAssign(psb, part);
   }

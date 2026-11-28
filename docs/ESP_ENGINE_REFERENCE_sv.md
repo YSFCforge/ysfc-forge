@@ -240,6 +240,54 @@ Absoluta offsets 0–6700, oberoende av antal parter och motorer.
 | 1602 | 1602 | 1 | S S8 Super Knob MSEQ Length | 1 … 16 | linjär (2 punkter) | raw 0 … 15 (raw = v − 1) |
 | 1606 | 1606 | 1 | S S8 Motion Seq Grid | 60 … 480 | enum | 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7 |
 
+### 4.1 Effektblock (Reverb, Variation, Master Effect, Insertion A/B)
+
+Reverb, Variation, Master Effect och partens Insertion-effekter A/B har samma blocklayout om 56 byte. Uppmätt genom att ändra ett värde i taget i ESP-gränssnittet och jämföra det sparade plugintillståndet (`.vstpreset`, DPFM-chunken).
+
+| Block | Område | Start (rel) | Abs (1 part) |
+|---|---|---:|---:|
+| Reverb | Performance Common | 376 | 376 |
+| Variation | Performance Common | 432 | 432 |
+| Master Effect | Performance Common | 598 | 598 |
+| Insertion A | Part Common | 282 | 6983 |
+| Insertion B | Part Common | 338 | 7039 |
+
+| Blockoffset | Byte | Fält | Kodning |
+|---|:-:|---|---|
+| +0 | 1 | Effekttyp, lågbyte | typindex = hi·128 + lo |
+| +1 | 1 | Effekttyp, högbyte | kategori: 0 Thru, 1 Reverb, 2 Delay, 3 Chorus, … |
+| +2 | 2 | okänt | 0 i alla uppmätta tillstånd |
+| +4 + 2·(k−1) | 2 | Effektparameter k | u16 little-endian med hela 8-bitarsbyte (Delay Time L 237.9 ms = 2379 → `4B 09`) |
+
+Uppmätta typindex: Thru 0, REV-X Hall 128, SPX Hall 130, Delay LCR 336, G Chorus 384, 2 Modulator 400, Multi Band Comp 1056 (Master Effect i Init). Inom en kategori ökar lågbyten med 16 per typ.
+
+Parameterordningen är fast per effekttyp och följer inte gränssnittets layout. Uppmätta ordningar (k som saknas = inte kartlagt):
+
+| Typ | Parametrar (k: fält, kodning) |
+|---|---|
+| G Chorus, 2 Modulator | 1 LFO Speed (tabell) · 2 AM Depth · 3 PM Depth · 4 Feedback (v + 64) · 5 Delay Offset (tabell, max 127 = 50.0 ms) · 6 EQ Low Freq · 7 EQ Low Gain (v + 64) · 8 EQ High Freq · 9 EQ High Gain (v + 64) · 10 Dry/Wet (D n>W = 64 − n; bara Insertion, 0 i Variation) · 11 EQ Mid Freq · 12 EQ Mid Gain (v + 64) · 13 EQ Mid Width (10·v) · 15 Input Mode (Mono 0, Stereo 1) |
+| Delay LCR | 1 Delay Time L · 2 Delay Time R · 3 Delay Time C (alla 10·ms) · 4 Feedback Time (10·ms) · 5 Feedback (v + 64) · 6 Delay Level C · 7 FB High Damp (10·v) · 10 Dry/Wet (D n>W = 64 − n; bara Insertion) · 13 EQ Low Freq · 14 EQ Low Gain (v + 64) · 15 EQ High Freq · 16 EQ High Gain (v + 64) |
+| REV-X Hall | 1 Reverb Time (tabell) · 2 Diffusion · 3 Initial Delay (tabell) · 4 HPF Cutoff · 5 LPF Cutoff · 6 Room Size · 7 High Ratio (10·v) · 8 Low Ratio (10·v) · 9 Decay |
+| SPX Hall | 1 Reverb Time (tabell) · 2 Diffusion · 4 HPF Cutoff · 5 LPF Cutoff · 12 Density · 13 ER/Rev Balance (E n>R = 64 − n) · 14 FB High Damp (10·v) · 15 Feedback (v + 64) |
+| Multi Band Comp | 8 Mid Gain (+3 dB = 40, +4 dB = 41) |
+
+När en typ väljs i gränssnittet skrivs även parametervärdena för den effektpreset som visas (Basic, Bright …) in i blocket.
+
+### 4.2 Super Knob
+
+Uppmätt via sparningar från gränssnittet (Super Knob-vyn). k = Assign Knob 1–8.
+
+| Abs | Byte | Fält | Kodning |
+|---:|:-:|---|---|
+| 40 + (k−1) | 1 | Assign Knob k → Super Knob-länk | Off=0, On=1 (Init 1) |
+| 184 + 2·(s−1) | 2 | Super Knob-värde för scen s | u16 little-endian, 0 … 1023; alla scener följer det aktuella värdet så länge deras Super Knob-memory switch är av |
+| 670 | 2 | Super Knob-värde | u16 little-endian, 0 … 1023 (Init 512) |
+| 674 + 6·(k−1) | 2 | Assign Knob k Left (låg) | u16 little-endian, 0 … 1023 (Init 0) |
+| 676 + 6·(k−1) | 2 | Assign Knob k Mid | u16 little-endian (Init 512) |
+| 678 + 6·(k−1) | 2 | Assign Knob k Right (hög) | u16 little-endian, 0 … 1023 (Init 1023) |
+
+Parametrar för Super Knob Motion Sequencer: abs 724 … 1606 (tabellen ovan).
+
 ## 5. Part Common (alla motorer)
 
 Abs (part N) = 6701 + (N−1)·5765 + rel. Identisk för AWM2, FM-X, AN-X och Drum (mätt i alla fyra). L1–L4 = Motion Sequencer-lanes (lane-stride 884).
@@ -256,6 +304,8 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identisk för AWM2, FM-X, AN-X och Dr
 | 37 | 6738 | 1 | Key Assign Mode | Single … Multi | enum | Single=0, Multi=1 |
 | 69 | 6770 | 1 | LFO Tempo Sync | OFF … ON | enum | OFF=0, ON=1 |
 | 70 | 6771 | 1 | LFO Loop Switch | Loop on … Loop off | enum | Loop on=0, Loop off=1 |
+| 101 | 6802 | 1 | Arp Play Only ¹ | Off … On | enum | Off=0, On=1 |
+| 103 | 6804 | 1 | Arp Loop ¹ | Off … On | enum | Off=0, On=1 |
 | 130 | 6831 | 1 | Volume | 0 … 127 | linjär | raw = v |
 | 132 | 6833 | 1 | Pan | L63 … R63 | linjär | raw = v + 64 |
 | 134 | 6835 | 1 | Reverb Send | 0 … 127 | linjär | raw = v |
@@ -283,6 +333,7 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identisk för AWM2, FM-X, AN-X och Dr
 | 180 | 6881 | 2 | Assignable Knob 6 Value | 0 … 1023 | linjär | raw = v |
 | 182 | 6883 | 2 | Assignable Knob 7 Value | 0 … 1023 | linjär | raw = v |
 | 184 | 6885 | 2 | Assignable Knob 8 Value | 0 … 1023 | linjär | raw = v |
+| 186 | 6887 | 1 | Arp Swing ¹ | | linjär | raw = v + 128 |
 | 188 | 6889 | 1 | Motion Seq Amplitude | -127 … +127 | linjär | raw = v + 128 |
 | 190 | 6891 | 1 | Motion Seq Pulse Shape | -100 … +100 | linjär | raw = 0.5·v + 64 |
 | 192 | 6893 | 1 | Motion Seq Smooth | -127 … +127 | linjär | raw = v + 128 |
@@ -310,6 +361,23 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identisk för AWM2, FM-X, AN-X och Dr
 | 268 | 6969 | 1 | 2-band EQ Output Level | -12.0dB … +12.0dB | linjär | raw = 2·v + 64 |
 | 270 | 6971 | 1 | Insertion-A Side Chain Part | Part 1 … Off | enum | Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127 |
 | 272 | 6973 | 1 | Insertion-B Side Chain Part | Part 1 … Off | enum | Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127 |
+| 282 / 338 | 6983 / 7039 | 56 | Insertion A / B effektblock | | | avsnitt 4.1 |
+| 394 | 7095 | 1 | Arp Hold ¹ | Sync-Off … On | enum | Sync-Off=0, Off=1, On=2 |
+| 396 | 7097 | 1 | Arp Unit Multiply ¹ | | enum (urval) | 100%=3, 300%=8 (samma lista som Lane Unit Multiply) |
+| 406 | 7107 | 1 | Arp Key Mode ¹ | Sort … Thru+Drct | enum (urval) | Sort=0, Thru+Drct=4 (listordning Sort, Thru, Direct, Sort+Drct, Thru+Drct) |
+| 408 | 7109 | 1 | Arp Velocity Mode ¹ | Original … Thru | enum | Original=0, Thru=1 |
+| 412 | 7113 | 1 | Arp Quantize Value ¹ | | enum (urval) | 120=3, 480=7 (lista 60, 80, 120, 160, 240, 320, 480) |
+| 414 | 7115 | 1 | Arp Quantize Strength ¹ | | linjär | raw = v |
+| 416 | 7117 | 1 | Arp Velocity Rate ¹ | | linjär | raw = v (%) |
+| 418 | 7119 | 1 | Arp Gate Time Rate ¹ | | linjär | raw = v (%) |
+| 420 | 7121 | 1 | Arp Accent Velocity Threshold ¹ | Off … | enum (urval) | Off=0, 1=1 |
+| 422 | 7123 | 1 | Arp Octave Range ¹ | | linjär | raw = v + 64 |
+| 424 | 7125 | 1 | Arp Octave Shift ¹ | | linjär | raw = v + 64 |
+| 426 | 7127 | 1 | Arp Trigger Mode ¹ | Gate … Toggle | enum | Gate=0, Toggle=1 |
+| 428 | 7129 | 1 | Arp Random SFX Velocity Offset ¹ | | linjär | raw = v + 64 |
+| 430 + 4·(n−1) | 7131 | 1 | Arp n Velocity Rate Offset ² | | linjär | raw = v + 128 |
+| 432 + 4·(n−1) | 7133 | 1 | Arp n Gate Time Rate Offset ² | | linjär | raw = v + 128 |
+| 462 + 2·(n−1) | 7163 | 2 | Arp n Type ² | off … | u16 little-endian | arp-index, off = 0; MA_70s Rock _N = 1, MC_6/8 Ballad _C = 932, MA_OverdriveGt4 _N = 1034, FC_AlternaRock1 _N = 2802, EA_8Beat Ballad2 _C = 4922, MA_90s Arp 1 = 5662, 1/16 Up/Down B Oct1 = 6479, MA_Rock Loop 10-2 = 6817 |
 | 498 | 7199 | 1 | LFO Phase | 0° … 270° | enum | 0°=0, 90°=1, 120°=2, 180°=3, 240°=4, 270°=5 |
 | 500 | 7201 | 1 | LFO Wave | Triangle … User | enum | Triangle=0, Triangle+=1, Saw Up=2, Saw Down=3, Squ1/4=4, Squ1/3=5, Square=6, Squ2/3=7, Squ3/4=8, Trapezoid=9, S/H1=10, S/H2=11, User=12 |
 | 502 | 7203 | 1 | LFO Speed | 0 … 63 | linjär | raw = v |
@@ -472,6 +540,75 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identisk för AWM2, FM-X, AN-X och Dr
 | 5660 | 12361 | 1 | L4 S8 MSEQ Smoothness | 0 … 127 | linjär | raw = v |
 | 5662 | 12363 | 1 | L4 S8 MSEQ Length | 1 … 16 | linjär | raw = v − 1 |
 | 5666 | 12367 | 1 | L4 S8 Motion Seq Grid | 60 … 480 | enum | 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7 |
+
+¹ Inte en ESP-automationsparameter. Uppmätt via sparningar från gränssnittet som i avsnitt 4.1 (sidan Part > Arpeggio > Common).
+² Som ¹, sidan Part > Arpeggio > Individual; n = Arp Select 1–8 (Abs-kolumnen: n = 1).
+
+### 5.1 Motion Sequencer – sekvenslayout
+
+Uppmätt via sparningar från gränssnittet (sidan Part > Motion Seq > Sequencer, lane 1, sekvens 1). Sekvens s i lane L börjar på rel 2264 + 884·(L−1) + 106·(s−1); L1 S1 = rel 2264 (abs 8965 för part 1). Lane Switch L1 = rel 2228; övriga lanes enligt lane-steget 884.
+
+| Sekv.-offset | Rel (L1 S1) | Byte | Fält | Kodning |
+|---:|---:|:-:|---|---|
+| +0 | 2264 | 1 | MSEQ Amplitude | raw = v |
+| +2 | 2266 | 1 | MSEQ Smoothness | raw = v |
+| +4 | 2268 | 1 | MSEQ Length | raw = v − 1 |
+| +6 | 2270 | 1 | Polarity | Unipolar=0, Bipolar=1 |
+| +8 | 2272 | 1 | Motion Seq Grid | 60=1 … 480=7 |
+| +14 + 2·(k−1) | 2278 | 2 | Steg k värde (k = 1…16) | raw = v (0 … 127; Init 64) |
+| +46 + 2·(k−1) | 2310 | 2 | Steg k flaggor | bit 0 = Pulse A/B (A=0, B=1); bit 1 = växling i ikonraden under steget (betydelsen inte bekräftad) |
+| +82 | 2346 | 1 | Pulse A Param 1 | raw = v |
+| +86 | 2350 | 1 | Pulse A Control | Off=0, On=1 (enligt pulsblockets steg 12) |
+| +94 | 2358 | 1 | Pulse B Param 1 | raw = v (enligt pulsblockets steg 12) |
+| +98 | 2362 | 1 | Pulse B Control | Off=0, On=1 |
+
+### 5.2 Control Assign
+
+32 slots × 22 byte. Common: abs 2451 + 22·(s−1). Part: Part Common rel 1519 + 22·(s−1) (abs 8220 för part 1, slot 1). Uppmätt via sparningar från gränssnittet (sidan Part > Mod / Control > Control Assign).
+
+| Slotoffset | Byte | Fält | Kodning |
+|---:|:-:|---|---|
+| +0 | 1 | Slothuvud | alltid 18 |
+| +1 | 1 | Aktiv | 0 = tom, 1 = tilldelad |
+| +3 | 1 | Source | AsgnKnob 1 = 8 (standard för ny slot) |
+| +5 | 2 | Destination 1 | u16 little-endian; InsA LFO Speed = 1 (standard för ny slot) |
+| +9 | 1 | Curve Type | Standard=0, Sigmoid=1, Threshold=2, Bell=3, Dogleg=4, FM=5, AM=6, M=7, Discrete Saw=8, Smooth Saw=9, Triangle=10, Square=11, Trapezoid=12, Tilt Sine=13, Bounce=14, Resonance=15, Sequence=16, Hold=17, Harmonic=18, Steps=19 (Preset-banken, gränssnittets listordning) |
+| +11 | 1 | Curve Param 1 | raw = v (ny slot 5; Dogleg standard 7) |
+| +13 | 1 | Curve Param 2 | raw = v (Dogleg standard 3) |
+| +15 | 1 | Polarity | Uni=0, Bi=1 |
+| +17 | 2 | Depth | u16 little-endian, raw = v + 128 (ny slot 192 = +64) |
+
+När en kurvtyp väljs skrivs även dess standardparametrar.
+
+### 5.3 Scener
+
+Uppmätt via sparningar från gränssnittet (Scene-vyn). s = scen 1–8.
+
+**Performance Common**
+
+| Abs | Byte | Fält | Kodning |
+|---:|:-:|---|---|
+| 104 | 1 | Vald scen | scen − 1 (Scene 2 = 1, Scene 3 = 2) |
+| 1710 + 71·(s−1) + f | 1 | Scen s Memory Switch f | Off=0, On=1; f: 0 Arp, 1 Motion Seq, 2 Super Knob, 3 Mixing, 4 AEG, 5 Arp/MS FX, 6 Super Knob Link, 15 Kbd Ctrl, 16 Note Limit (f = 1, 5, 15 uppmätta) |
+
+**Part Common** (scenblock s på rel 718 + 84·(s−1); abs 7419 för part 1, scen 1). När en memory switch slås på kopieras partens aktuella värden in i blocket.
+
+| Blockoffset | Rel (s = 1) | Byte | Fält | Kodning |
+|---:|---:|:-:|---|---|
+| +0 | 718 | 1 | Kbd Ctrl | Off=0, On=1 |
+| +2 | 720 | 1 | Arp Swing | raw = v + 128 (som rel 186) |
+| +4 | 722 | 1 | Arp Unit Multiply | som rel 396 |
+| +6 | 724 | 1 | Arp Gate Time Rate | raw = v (%) (som rel 418) |
+| +8 | 726 | 1 | Arp Velocity Rate | raw = v (%) (som rel 416) |
+| +10 | 728 | 1 | MS Amplitude | raw = v + 128 |
+| +12 | 730 | 1 | MS Pulse Shape | raw = 0.5·v + 64 |
+| +14 | 732 | 1 | MS Smooth | raw = v + 128 |
+| +16 | 734 | 1 | MS Random | raw = v |
+| +22 | 740 | 1 | Note Limit Low | MIDI-not (Init 0) |
+| +24 | 742 | 1 | Note Limit High | MIDI-not (Init 127) |
+| +26 | 744 | 1 | Note Shift | raw = v + 64 |
+
+Offset +0 och +2 … +8 uppmätta; +10 … +26 enligt fältvärdena i Init och den befintliga serializer-kartan.
 
 ## 6. AN-X-motorn
 
@@ -916,7 +1053,13 @@ Blockstorlek 4968, magic 73, motorkod 1. Key 1:s data börjar på blockstart + 9
 
 ## 11. Ej verifierat / öppna punkter
 
-- Effekttyper och effektparametrar, arpeggio- och Motion Sequencer-stegdata, scener, control assign och super knob: exponeras inte av ESP som automatiserbara parametrar.
+- Effektblock (avsnitt 4.1): de två byten på block +2; parameterordningen för effekttyper som inte är listade, däribland övriga Multi Band Comp-parametrar.
+- Common abs 66: 16 när ESP-gränssnittet visar Common-redigering, 0 när det visar Part-redigering; troligen gränssnittstillstånd, betydelsen inte bekräftad.
+- Part-arpeggiofält som ännu inte är uppmätta: Arp Part Switch, Sync Quantize, Arp Group, Change Timing, Start Quantize, Random SFX Switch, Key On Ctrl, Arp Note/Velocity Limit (troligen rel 398/400 och 402/404, värdena 0/127 och 1/127 i Init); den fullständiga tabellen arp-namn ↔ arp-index.
+- Motion Sequencer (avsnitt 5.1): Pulse A/B-typ, betydelsen av stegflaggans bit 1, Lane Switch för lane 2–4 och de övriga sekvensbyten.
+- Control Assign (avsnitt 5.2): de fullständiga Source- och Destination-listorna, User-kurvbanken, Destination 2 och byten på +2, +4, +7/+8, +10, +12, +14, +16, +19 … +21.
+- Scener (avsnitt 5.3): övriga byte i Common- och Part-scenblocken (mixing, AEG, Motion Seq select, super knob-värden).
+- Super Knob (avsnitt 4.2): Mid Position-växeln och stegdata för Super Knob Motion Sequencer.
 - Performance Common-kodningar märkta *linjär (2 punkter)*.
 - AWM2-element- och Drum-key-fält med status **S** (kräver sustainpedal, controllers eller flera samtidiga toner).
 - Part 9–16: strukturellt verifierade; ESP exponerar parametrar bara för P1–P8.

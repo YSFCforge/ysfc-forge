@@ -292,7 +292,6 @@ När användaren sparar en performance två gånger utan ändringar kommer följ
 ```
 Date stamp:           offset 24      (4 bytes)
 Save counter regions: 6715..6725     (~11 bytes)
-Misc internal:        7167-7168, 7419
 ```
 
 Dessa bytes är del av noise-setet och filtreras vid binär-diff-analys.
@@ -641,22 +640,20 @@ Sammanfattning av Ribbon-relaterade fält (alla ★★★★★):
 | 57 | sliderDirReverse | bool | 0=Normal |
 | 216 | ribbonGridMode | enum | 0=Continuous |
 
-## 4.4 SuperKnob Link Per Scene ★★★★★
+## 4.4 Assign Knob → Super Knob-länk ★★★★★
 
-8 bytes vid `blob[40:48]` (en byte per scen), plus mirror i Scene Struct 1.
+8 bytes vid `blob[40:48]`, en per Assign Knob 1–8 (ESP-verifierat: Assign Knob 3 = abs 42, Assign Knob 5 = abs 44). Scene Struct 1 har en kopia per scen.
 
 | abs | Fält | Encoding | Default |
 |---|---|---|---|
-| 40..47 | skLinkScene1..8 | u8 bool | 1=ON |
-| 1717..1724 | (mirror inom Scene Struct 1) | u8 bool | 1 |
-
-Mirror är replikerad data — uppdateras parallellt.
+| 40 + (k−1) | Assign Knob k → Super Knob-länk | u8 bool | 1 = On |
+| 1717 + 71·(s−1) + (k−1) | kopia för scen s i Scene Struct 1 | u8 bool | 1 |
 
 ```python
-def get_sk_link_addr(scene, mirror=False):
-    """scene = 1..8"""
+def get_sk_link_addr(knob, mirror=False):
+    """knob = Assign Knob 1..8; mirror=True: kopian i Scene Struct 1 (scen 1)."""
     base = 1717 if mirror else 40
-    return base + (scene - 1)
+    return base + (knob - 1)
 ```
 
 ## 4.5 Common FX Routing ★★★★★
@@ -875,7 +872,7 @@ UI: **Common / Control / Control Assign**. Routar controllers (Mod Wheel, Assign
 
 **Position:** `[2451:3155]` = 32 slots × 22 bytes, följt av 24-byte-trailern (sektion 7.7). Detta är CA_PERF; slotlayouten finns i sektion 7.2 och delas med CA_PART (Part Common rel 1519).
 
-Evidens: `Test-AWM2-Control-ControlAssign-Source_ModWheel_Detsination1_Volume_CurveType_Bell_Polarity_Bi_Param1_4_Param2_3.Y2L` sätter Source = ModWheel (rel +3 = 1), Param1 = 4 (rel +11), Polarity = Bi (rel +15) och skriver 3 i både rel +9 och rel +13 (Curve Type Bell och Param2 3).
+Evidens: `Test-AWM2-Control-ControlAssign-Source_ModWheel_Detsination1_Volume_CurveType_Bell_Polarity_Bi_Param1_4_Param2_3.Y2L` sätter Source = ModWheel (rel +3 = 1), Param1 = 4 (rel +11), Polarity = Bi (rel +15), Curve Type = Bell (rel +9 = 3) och Param2 = 3 (rel +13).
 
 ---
 
@@ -1386,7 +1383,7 @@ Slot N abs offset: `CA_BASE + N × 22` (N = 0..31).
 | +15 | polarity | bool 0 = UNI, 1 = BI | 0 |
 | +17 | depth | u16le, raw = depth + 128 | 192 (0xC0) |
 
-Rel +17 varierar i aktiva slots (observerat 148, 162 och 168) och skrivs av Sysex Converter som `depth + 128` utifrån legacy-formatets Ratio. Fältets namn i ESP-gränssnittet är inte bekräftat. Rel +0 (18) är konstant i alla observerade slots. Rel +9 och +13 får båda värdet 3 i testet Bell/Param2 = 3; kurvtesterna i sektion 7.9 stöder Curve Type vid +9.
+Rel +17 varierar i aktiva slots (observerat 148, 162 och 168) och skrivs av Sysex Converter som `depth + 128` utifrån legacy-formatets Ratio. Fältets namn i ESP-gränssnittet är inte bekräftat. Rel +0 (18) är konstant i alla observerade slots. Curve Type vid +9 och Param2 vid +13 är ESP-verifierade (Dogleg: +9 = 4, +11 = 7, +13 = 3).
 
 ## 7.3 Skillnad CA_PERF vs CA_PART
 
@@ -1447,13 +1444,28 @@ Kolumnerna Lo/Hi nedan anger båda bytes; Idx är index i den fulla listan.
 
 För komplett lista (414 entries), se `ysfc_enums/controllers.py`.
 
-## 7.6 CA CurveType enum (verifierad subset)
+## 7.6 CA CurveType enum (Preset-banken, ESP-verifierad)
 
 | Värde | Curve |
 |---|---|
-| 0 | Standard (default) |
+| 0 | Standard |
 | 1 | Sigmoid |
 | 2 | Threshold |
+| 3 | Bell |
+| 4 | Dogleg |
+| 5 | FM |
+| 6 | AM |
+| 7 | M |
+| 8 | Discrete Saw |
+| 9 | Smooth Saw |
+| 10 | Triangle |
+| 11 | Square |
+| 12 | Trapezoid |
+| 13 | Tilt Sine |
+| 14 | Bounce |
+| 15 | Resonance |
+| 16 | Sequence |
+| 17 | Hold |
 | 18 | Harmonic |
 | 19 | Steps |
 
@@ -1481,7 +1493,7 @@ UI: **[PART] Mod/Control > After Touch**. 4 slots × 16 bytes vid Part Common re
 | +12 | polarity | u8 enum (0 = Uni, 1 = Bi) | 0 |
 | +14 | (192 i alla observerade slots; motsvarar CA depth) | u8 | 192 |
 
-Slot 1 = abs 7301 (enabled) och 7303 (destination) för Part 1. Rel +6 och +10 har samma tvetydighet Param2/Curve som CA rel +9/+13.
+Slot 1 = abs 7301 (enabled) och 7303 (destination) för Part 1. Rollerna för +6 och +10 är inte verifierade; med Control Assigns fältordning (Curve Type före Param 2) skulle +6 vara Curve Type och +10 Param 2.
 
 ## 7.9 Control Assign-evidens ★★★★★
 
@@ -1489,16 +1501,7 @@ Slot 1 = abs 7301 (enabled) och 7303 (destination) för Part 1. Rel +6 och +10 h
 - `Test-AMW2_Part_AfterTouch_destination1-4`: samma struktur; rel +5 fick värdena 226…233.
 - 35 `AWM2_00_Init_CA_*`-tester (CA_PART, bas 8220): destination-enum vid rel +5/+6 (sektion 7.5), Polarity vid rel +15, Param1 vid rel +11.
 
-Kurvtester (CA_PART, bytes vid rel +9 / +11 / +13):
-
-| Kurva | +9 | +11 | +13 |
-|---|---:|---:|---:|
-| Default | 0 | 5 | 0 |
-| Sigmoid | 0 | 2 | 3 |
-| Steps | 19 | 2 | 0 |
-| Threshold | 2 | 0 | 1 |
-
-Steps (19) och Threshold (2) vid rel +9 stämmer med Curve Type-enum (sektion 7.6). Sigmoid-filen lämnar rel +9 på 0, så Sigmoid = 1 behöver ett bekräftande test.
+Curve Type (rel +9) är ESP-verifierad för hela Preset-listan (sektion 7.6). Val av kurvtyp skriver också kurvans standardparametrar (Dogleg: Param 1 = 7, Param 2 = 3).
 
 ### Hur strukturerna samarbetar
 
@@ -1580,7 +1583,7 @@ SCENE_STRUCT2_STRIDE = 84
 
 **Notering:** KbdCtrl och NoteLimit per-part-toggles ligger i **Struct 1** (rel 15, 16), inte i Struct 2. UI-listan är förvirrande på den punkten.
 
-**Hypotes (ej verifierad):** Scene Struct 2 är troligen aktiv-part-baserad (84 bytes räcker inte för 16 parts × 11 fält).
+**Per part (ESP-verifierat):** Scene Struct 2 ligger i Part Common på Part rel 718 + 84·(s−1) med Kbd Ctrl på block +0; offsets ovan är relativa Swing (block +2). Varje part har ett eget block.
 
 ## 8.3 Sidoeffekter vid scen-redigering
 
@@ -3090,7 +3093,7 @@ def build_entr_payload(perf_name, part1_name, max_active_part,
 | Receive Switch (26/26) | KOMPLETT | ★★★★★ (utom pos 22 = INTERN) |
 | Common Assigns (CA_PERF + CA_PART, 32 slots) | KOMPLETT | ★★★★★ |
 | Scene Struct 1 (9 fält × 8 scener) | KOMPLETT | ★★★★★ |
-| Scene Struct 2 (11 fält × 8 scener) | KOMPLETT | ★★★★★ (hypotes: aktiv-part) |
+| Scene Struct 2 (11 fält × 8 scener) | KOMPLETT | ★★★★★ (per part, ESP-verifierat) |
 | Master EQ (15 fält) | KOMPLETT | 13 × ★★★★★ + 2 × ★★★★☆ (LoMid/HiMid Freq) |
 | Reverb FX (26 fält) | KOMPLETT | ★★★★★ |
 | Variation FX (28 fält) | KOMPLETT | ★★★★★ |

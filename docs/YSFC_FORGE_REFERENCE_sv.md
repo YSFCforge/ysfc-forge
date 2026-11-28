@@ -20,7 +20,7 @@ Patch-editor och reverse-engineering-projekt för Yamaha MODX M / Montage M bin�
 | Drum key (× 73) | 28 | key k = MIDI-not 23 + k |
 | Motorpool | struktur | blockstorlekar, magic-värden, länkmarkörer, blobbens slut |
 
-Se kompletta tabeller i [`ESP_ENGINE_REFERENCE_sv.md`](ESP_ENGINE_REFERENCE_sv.md). Multi/GM 16-part-filer använder samma multi-part-arkitektur (Performance Common + 16 × Part Common stride 5765 + motorpool med 15 AWM2 + 1 Drum på Part 10).
+Uppmätt med Yamahas Expanded Softsynth Plugin (ESP) i DawDreamer; kompletta tabeller i [`ESP_ENGINE_REFERENCE_sv.md`](ESP_ENGINE_REFERENCE_sv.md). Multi/GM 16-part-filer använder samma multi-part-arkitektur (Performance Common + 16 × Part Common stride 5765 + motorpool med 15 AWM2 + 1 Drum på Part 10).
 
 ---
 
@@ -658,7 +658,7 @@ Verifierat från `Test-AWM2-Control-ControlAssign-Source_ModWheel_…`, `Test-AW
 | +1 | enabled | bool | 0 |
 | +3 | source | enum | 8 (CA_PERF, AsgnKnob1) / 1 (CA_PART, ModWheel) |
 | +5 / +6 | destination lo / hi | idx = lo + hi × 256 | 1 / 0 |
-| +9 | curve type | enum (0 Default, 1 Sigmoid, 2 Threshold, 18 Harmonic, 19 Steps) | 0 |
+| +9 | curve type | enum (0 Standard, 1 Sigmoid, 2 Threshold, 3 Bell, 4 Dogleg … 18 Harmonic, 19 Steps; full list in ESP_ENGINE_REFERENCE 5.2) | 0 |
 | +11 | param1 | u8 | 5 |
 | +13 | param2 | u8 | 0 |
 | +15 | polarity | enum | 0 (Uni = 0, Bi = 1) |
@@ -748,13 +748,15 @@ Multi/GM stöds av befintlig multi-part-kod via `SUBBLOB_POINTER_REL = (5763, 57
 ## NOISE-bytes (filtreras vid diff-analys)
 
 Alltid:
-`{22-24, 60-63, 66, 184-198, 232, 234, 396-399, 488, 670, 6705-6725, 7167-7168, 7419}`
+`{22-24, 60-63, 66, 232, 234, 488, 6705-6725}`
 
 Plus CRC/save-bonus:
 `{710-711, 7411-7412}`
 
 EC-känsliga hash-bytes (vid Element Count-ändringar):
-`{102, 103, 110, 111, 375, 673, 674, 685, 686}`
+`{103, 110, 111, 375, 673}`
+
+Inte brus (ESP-verifierade parametrar): 102 Unit Multiply, 184–199 Super Knob-värde per scen, 396–399 Reverb-parametrar 9–10, 670/671 Super Knob-värde, 674–721 Assign Knob Left/Mid/Right, 7167/7168 Part 1 Arp 3 Type, 7419 Part 1 Scene 1 Kbd Ctrl.
 
 För Drum-specifik testning, filtrera även:
 `{filoffset 680-720, filoffset 7380-7400}` (DPFM sub-blob header brus)

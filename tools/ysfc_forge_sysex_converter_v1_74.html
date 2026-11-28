@@ -5182,8 +5182,8 @@ function buildAwm2PartPieceFromSource(parsed,part,activeSceneSet=null,dependency
   if(Number.isInteger(part.volume))writeU16LE(blob,pcb+130,part.volume);
   if(Number.isInteger(part.pan))writeU16LE(blob,pcb+132,part.pan+64);
 
-  // ESP-verified Element Count mirror in Part Common.
-  blob[pcb+196]=ec;
+  // ESP-verified Element Count mirror in Part Common (rel 200; rel 196 is 0 in ESP states).
+  blob[pcb+200]=ec;
 
   writeSharedMGenerationPartFields(parsed,blob,part.number,1,activeSceneSet);
 

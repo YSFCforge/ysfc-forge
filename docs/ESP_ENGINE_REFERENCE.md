@@ -240,6 +240,54 @@ Absolute offsets 0–6700, independent of the number of parts and engines.
 | 1602 | 1602 | 1 | S S8 Super Knob MSEQ Length | 1 … 16 | linear (2 points) | raw 0 … 15 (raw = v − 1) |
 | 1606 | 1606 | 1 | S S8 Motion Seq Grid | 60 … 480 | enum | 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7 |
 
+### 4.1 Effect blocks (Reverb, Variation, Master Effect, Insertion A/B)
+
+Reverb, Variation, Master Effect and the part Insertion effects A/B share one 56-byte block layout. Measured by changing one value at a time in the ESP UI and comparing the saved plugin state (`.vstpreset`, DPFM chunk).
+
+| Block | Area | Start (rel) | Abs (1 part) |
+|---|---|---:|---:|
+| Reverb | Performance Common | 376 | 376 |
+| Variation | Performance Common | 432 | 432 |
+| Master Effect | Performance Common | 598 | 598 |
+| Insertion A | Part Common | 282 | 6983 |
+| Insertion B | Part Common | 338 | 7039 |
+
+| Block offset | Bytes | Field | Encoding |
+|---|:-:|---|---|
+| +0 | 1 | Effect type, low byte | type index = hi·128 + lo |
+| +1 | 1 | Effect type, high byte | category: 0 Thru, 1 Reverb, 2 Delay, 3 Chorus, … |
+| +2 | 2 | unknown | 0 in every measured state |
+| +4 + 2·(k−1) | 2 | Effect parameter k | u16 little-endian with full 8-bit bytes (Delay Time L 237.9 ms = 2379 → `4B 09`) |
+
+Measured type indices: Thru 0, REV-X Hall 128, SPX Hall 130, Delay LCR 336, G Chorus 384, 2 Modulator 400, Multi Band Comp 1056 (Master Effect in Init). Within a category the low byte steps by 16 per type.
+
+The parameter order is fixed per effect type and does not follow the UI layout. Measured orders (unlisted k = not mapped):
+
+| Type | Parameters (k: field, encoding) |
+|---|---|
+| G Chorus, 2 Modulator | 1 LFO Speed (table) · 2 AM Depth · 3 PM Depth · 4 Feedback (v + 64) · 5 Delay Offset (table, max 127 = 50.0 ms) · 6 EQ Low Freq · 7 EQ Low Gain (v + 64) · 8 EQ High Freq · 9 EQ High Gain (v + 64) · 10 Dry/Wet (D n>W = 64 − n; Insertion only, 0 in Variation) · 11 EQ Mid Freq · 12 EQ Mid Gain (v + 64) · 13 EQ Mid Width (10·v) · 15 Input Mode (Mono 0, Stereo 1) |
+| Delay LCR | 1 Delay Time L · 2 Delay Time R · 3 Delay Time C (all 10·ms) · 4 Feedback Time (10·ms) · 5 Feedback (v + 64) · 6 Delay Level C · 7 FB High Damp (10·v) · 10 Dry/Wet (D n>W = 64 − n; Insertion only) · 13 EQ Low Freq · 14 EQ Low Gain (v + 64) · 15 EQ High Freq · 16 EQ High Gain (v + 64) |
+| REV-X Hall | 1 Reverb Time (table) · 2 Diffusion · 3 Initial Delay (table) · 4 HPF Cutoff · 5 LPF Cutoff · 6 Room Size · 7 High Ratio (10·v) · 8 Low Ratio (10·v) · 9 Decay |
+| SPX Hall | 1 Reverb Time (table) · 2 Diffusion · 4 HPF Cutoff · 5 LPF Cutoff · 12 Density · 13 ER/Rev Balance (E n>R = 64 − n) · 14 FB High Damp (10·v) · 15 Feedback (v + 64) |
+| Multi Band Comp | 8 Mid Gain (+3 dB = 40, +4 dB = 41) |
+
+Selecting a type in the UI also writes the parameter values of the effect preset it shows (Basic, Bright …) into the block.
+
+### 4.2 Super Knob
+
+Measured through UI saves (Super Knob view). k = Assign Knob 1–8.
+
+| Abs | Bytes | Field | Encoding |
+|---:|:-:|---|---|
+| 40 + (k−1) | 1 | Assign Knob k → Super Knob link | Off=0, On=1 (Init 1) |
+| 184 + 2·(s−1) | 2 | Super Knob value of scene s | u16 little-endian, 0 … 1023; all scenes follow the live value while their Super Knob memory switch is off |
+| 670 | 2 | Super Knob value | u16 little-endian, 0 … 1023 (Init 512) |
+| 674 + 6·(k−1) | 2 | Assign Knob k Left (low) | u16 little-endian, 0 … 1023 (Init 0) |
+| 676 + 6·(k−1) | 2 | Assign Knob k Mid | u16 little-endian (Init 512) |
+| 678 + 6·(k−1) | 2 | Assign Knob k Right (high) | u16 little-endian, 0 … 1023 (Init 1023) |
+
+Super Knob Motion Sequencer parameters: abs 724 … 1606 (table above).
+
 ## 5. Part Common (all engines)
 
 Abs (part N) = 6701 + (N−1)·5765 + rel. Identical for AWM2, FM-X, AN-X and Drum (measured in all four). L1–L4 = Motion Sequencer lanes (lane stride 884).
@@ -256,6 +304,8 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identical for AWM2, FM-X, AN-X and Dr
 | 37 | 6738 | 1 | Key Assign Mode | Single … Multi | enum | Single=0, Multi=1 |
 | 69 | 6770 | 1 | LFO Tempo Sync | OFF … ON | enum | OFF=0, ON=1 |
 | 70 | 6771 | 1 | LFO Loop Switch | Loop on … Loop off | enum | Loop on=0, Loop off=1 |
+| 101 | 6802 | 1 | Arp Play Only ¹ | Off … On | enum | Off=0, On=1 |
+| 103 | 6804 | 1 | Arp Loop ¹ | Off … On | enum | Off=0, On=1 |
 | 130 | 6831 | 1 | Volume | 0 … 127 | linear | raw = v |
 | 132 | 6833 | 1 | Pan | L63 … R63 | linear | raw = v + 64 |
 | 134 | 6835 | 1 | Reverb Send | 0 … 127 | linear | raw = v |
@@ -283,6 +333,7 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identical for AWM2, FM-X, AN-X and Dr
 | 180 | 6881 | 2 | Assignable Knob 6 Value | 0 … 1023 | linear | raw = v |
 | 182 | 6883 | 2 | Assignable Knob 7 Value | 0 … 1023 | linear | raw = v |
 | 184 | 6885 | 2 | Assignable Knob 8 Value | 0 … 1023 | linear | raw = v |
+| 186 | 6887 | 1 | Arp Swing ¹ | | linear | raw = v + 128 |
 | 188 | 6889 | 1 | Motion Seq Amplitude | -127 … +127 | linear | raw = v + 128 |
 | 190 | 6891 | 1 | Motion Seq Pulse Shape | -100 … +100 | linear | raw = 0.5·v + 64 |
 | 192 | 6893 | 1 | Motion Seq Smooth | -127 … +127 | linear | raw = v + 128 |
@@ -310,6 +361,23 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identical for AWM2, FM-X, AN-X and Dr
 | 268 | 6969 | 1 | 2-band EQ Output Level | -12.0dB … +12.0dB | linear | raw = 2·v + 64 |
 | 270 | 6971 | 1 | Insertion-A Side Chain Part | Part 1 … Off | enum | Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127 |
 | 272 | 6973 | 1 | Insertion-B Side Chain Part | Part 1 … Off | enum | Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127 |
+| 282 / 338 | 6983 / 7039 | 56 | Insertion A / B effect block | | | section 4.1 |
+| 394 | 7095 | 1 | Arp Hold ¹ | Sync-Off … On | enum | Sync-Off=0, Off=1, On=2 |
+| 396 | 7097 | 1 | Arp Unit Multiply ¹ | | enum (sampled) | 100%=3, 300%=8 (same list as Lane Unit Multiply) |
+| 406 | 7107 | 1 | Arp Key Mode ¹ | Sort … Thru+Drct | enum (sampled) | Sort=0, Thru+Drct=4 (list order Sort, Thru, Direct, Sort+Drct, Thru+Drct) |
+| 408 | 7109 | 1 | Arp Velocity Mode ¹ | Original … Thru | enum | Original=0, Thru=1 |
+| 412 | 7113 | 1 | Arp Quantize Value ¹ | | enum (sampled) | 120=3, 480=7 (list 60, 80, 120, 160, 240, 320, 480) |
+| 414 | 7115 | 1 | Arp Quantize Strength ¹ | | linear | raw = v |
+| 416 | 7117 | 1 | Arp Velocity Rate ¹ | | linear | raw = v (%) |
+| 418 | 7119 | 1 | Arp Gate Time Rate ¹ | | linear | raw = v (%) |
+| 420 | 7121 | 1 | Arp Accent Velocity Threshold ¹ | Off … | enum (sampled) | Off=0, 1=1 |
+| 422 | 7123 | 1 | Arp Octave Range ¹ | | linear | raw = v + 64 |
+| 424 | 7125 | 1 | Arp Octave Shift ¹ | | linear | raw = v + 64 |
+| 426 | 7127 | 1 | Arp Trigger Mode ¹ | Gate … Toggle | enum | Gate=0, Toggle=1 |
+| 428 | 7129 | 1 | Arp Random SFX Velocity Offset ¹ | | linear | raw = v + 64 |
+| 430 + 4·(n−1) | 7131 | 1 | Arp n Velocity Rate Offset ² | | linear | raw = v + 128 |
+| 432 + 4·(n−1) | 7133 | 1 | Arp n Gate Time Rate Offset ² | | linear | raw = v + 128 |
+| 462 + 2·(n−1) | 7163 | 2 | Arp n Type ² | off … | u16 little-endian | arp index, off = 0; MA_70s Rock _N = 1, MC_6/8 Ballad _C = 932, MA_OverdriveGt4 _N = 1034, FC_AlternaRock1 _N = 2802, EA_8Beat Ballad2 _C = 4922, MA_90s Arp 1 = 5662, 1/16 Up/Down B Oct1 = 6479, MA_Rock Loop 10-2 = 6817 |
 | 498 | 7199 | 1 | LFO Phase | 0° … 270° | enum | 0°=0, 90°=1, 120°=2, 180°=3, 240°=4, 270°=5 |
 | 500 | 7201 | 1 | LFO Wave | Triangle … User | enum | Triangle=0, Triangle+=1, Saw Up=2, Saw Down=3, Squ1/4=4, Squ1/3=5, Square=6, Squ2/3=7, Squ3/4=8, Trapezoid=9, S/H1=10, S/H2=11, User=12 |
 | 502 | 7203 | 1 | LFO Speed | 0 … 63 | linear | raw = v |
@@ -472,6 +540,75 @@ Abs (part N) = 6701 + (N−1)·5765 + rel. Identical for AWM2, FM-X, AN-X and Dr
 | 5660 | 12361 | 1 | L4 S8 MSEQ Smoothness | 0 … 127 | linear | raw = v |
 | 5662 | 12363 | 1 | L4 S8 MSEQ Length | 1 … 16 | linear | raw = v − 1 |
 | 5666 | 12367 | 1 | L4 S8 Motion Seq Grid | 60 … 480 | enum | 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7 |
+
+¹ Not an ESP automation parameter. Measured through UI saves as in section 4.1 (page Part > Arpeggio > Common).
+² As ¹, page Part > Arpeggio > Individual; n = Arp Select 1–8 (Abs column: n = 1).
+
+### 5.1 Motion Sequencer sequence layout
+
+Measured through UI saves (page Part > Motion Seq > Sequencer, lane 1, sequence 1). Sequence s of lane L starts at rel 2264 + 884·(L−1) + 106·(s−1); L1 S1 = rel 2264 (abs 8965 for part 1). Lane Switch L1 = rel 2228; other lanes by the lane stride 884.
+
+| Seq offset | Rel (L1 S1) | Bytes | Field | Encoding |
+|---:|---:|:-:|---|---|
+| +0 | 2264 | 1 | MSEQ Amplitude | raw = v |
+| +2 | 2266 | 1 | MSEQ Smoothness | raw = v |
+| +4 | 2268 | 1 | MSEQ Length | raw = v − 1 |
+| +6 | 2270 | 1 | Polarity | Unipolar=0, Bipolar=1 |
+| +8 | 2272 | 1 | Motion Seq Grid | 60=1 … 480=7 |
+| +14 + 2·(k−1) | 2278 | 2 | Step k value (k = 1…16) | raw = v (0 … 127; Init 64) |
+| +46 + 2·(k−1) | 2310 | 2 | Step k flags | bit 0 = Pulse A/B (A=0, B=1); bit 1 = icon-row toggle under the step (meaning not confirmed) |
+| +82 | 2346 | 1 | Pulse A Param 1 | raw = v |
+| +86 | 2350 | 1 | Pulse A Control | Off=0, On=1 (by pulse block stride 12) |
+| +94 | 2358 | 1 | Pulse B Param 1 | raw = v (by pulse block stride 12) |
+| +98 | 2362 | 1 | Pulse B Control | Off=0, On=1 |
+
+### 5.2 Control Assign
+
+32 slots × 22 bytes. Common: abs 2451 + 22·(s−1). Part: Part Common rel 1519 + 22·(s−1) (abs 8220 for part 1, slot 1). Measured through UI saves (page Part > Mod / Control > Control Assign).
+
+| Slot offset | Bytes | Field | Encoding |
+|---:|:-:|---|---|
+| +0 | 1 | Slot header | always 18 |
+| +1 | 1 | Enabled | 0 = empty, 1 = assigned |
+| +3 | 1 | Source | AsgnKnob 1 = 8 (new slot default) |
+| +5 | 2 | Destination 1 | u16 little-endian; InsA LFO Speed = 1 (new slot default) |
+| +9 | 1 | Curve Type | Standard=0, Sigmoid=1, Threshold=2, Bell=3, Dogleg=4, FM=5, AM=6, M=7, Discrete Saw=8, Smooth Saw=9, Triangle=10, Square=11, Trapezoid=12, Tilt Sine=13, Bounce=14, Resonance=15, Sequence=16, Hold=17, Harmonic=18, Steps=19 (Preset bank, UI list order) |
+| +11 | 1 | Curve Param 1 | raw = v (new slot 5; Dogleg default 7) |
+| +13 | 1 | Curve Param 2 | raw = v (Dogleg default 3) |
+| +15 | 1 | Polarity | Uni=0, Bi=1 |
+| +17 | 2 | Depth | u16 little-endian, raw = v + 128 (new slot 192 = +64) |
+
+Selecting a curve type also writes its default parameters.
+
+### 5.3 Scenes
+
+Measured through UI saves (Scene view). s = scene 1–8.
+
+**Performance Common**
+
+| Abs | Bytes | Field | Encoding |
+|---:|:-:|---|---|
+| 104 | 1 | Current scene | scene − 1 (Scene 2 = 1, Scene 3 = 2) |
+| 1710 + 71·(s−1) + f | 1 | Scene s Memory Switch f | Off=0, On=1; f: 0 Arp, 1 Motion Seq, 2 Super Knob, 3 Mixing, 4 AEG, 5 Arp/MS FX, 6 Super Knob Link, 15 Kbd Ctrl, 16 Note Limit (f = 1, 5, 15 measured) |
+
+**Part Common** (scene block s at rel 718 + 84·(s−1); abs 7419 for part 1, scene 1). Turning a memory switch on copies the part's current values into the block.
+
+| Block offset | Rel (s = 1) | Bytes | Field | Encoding |
+|---:|---:|:-:|---|---|
+| +0 | 718 | 1 | Kbd Ctrl | Off=0, On=1 |
+| +2 | 720 | 1 | Arp Swing | raw = v + 128 (as rel 186) |
+| +4 | 722 | 1 | Arp Unit Multiply | as rel 396 |
+| +6 | 724 | 1 | Arp Gate Time Rate | raw = v (%) (as rel 418) |
+| +8 | 726 | 1 | Arp Velocity Rate | raw = v (%) (as rel 416) |
+| +10 | 728 | 1 | MS Amplitude | raw = v + 128 |
+| +12 | 730 | 1 | MS Pulse Shape | raw = 0.5·v + 64 |
+| +14 | 732 | 1 | MS Smooth | raw = v + 128 |
+| +16 | 734 | 1 | MS Random | raw = v |
+| +22 | 740 | 1 | Note Limit Low | MIDI note (Init 0) |
+| +24 | 742 | 1 | Note Limit High | MIDI note (Init 127) |
+| +26 | 744 | 1 | Note Shift | raw = v + 64 |
+
+Offsets +2 … +8 and +0 measured; +10 … +26 by field values in Init and the existing serializer map.
 
 ## 6. AN-X engine
 
@@ -916,7 +1053,13 @@ Block size 4968, magic 73, engine code 1. Key 1 data starts at block start + 9 (
 
 ## 11. Not verified / open points
 
-- Effect types and effect parameters, arpeggio and Motion Sequencer step data, scenes, control assign and super knob: not exposed by ESP as automatable parameters.
+- Effect blocks (section 4.1): the two bytes at block +2; the parameter order of effect types not listed, including the remaining Multi Band Comp parameters.
+- Common abs 66: 16 when the ESP UI shows Common editing, 0 when it shows Part editing; probably UI state, meaning not confirmed.
+- Part arpeggio fields not yet measured: Arp Part Switch, Sync Quantize, Arp Group, Change Timing, Start Quantize, Random SFX Switch, Key On Ctrl, Arp Note/Velocity Limit (probably rel 398/400 and 402/404, values 0/127 and 1/127 in Init); the full table arp name ↔ arp index.
+- Motion Sequencer (section 5.1): Pulse A/B type, the meaning of step flag bit 1, Lane Switch for lanes 2–4 and the remaining sequence bytes.
+- Control Assign (section 5.2): the full Source and Destination lists, the User curve bank, Destination 2 and the bytes at +2, +4, +7/+8, +10, +12, +14, +16, +19 … +21.
+- Scenes (section 5.3): the remaining bytes of the Common and Part scene blocks (mixing, AEG, Motion Seq select, super knob values).
+- Super Knob (section 4.2): Mid Position switch and the Super Knob Motion Sequencer step data.
 - Performance Common encodings marked *linear (2 points)*.
 - AWM2 element and Drum key fields with status **S** (need sustain pedal, controllers or several simultaneous notes).
 - Parts 9–16: structurally verified; ESP exposes parameters for P1–P8 only.

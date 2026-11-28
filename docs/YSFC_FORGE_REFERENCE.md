@@ -20,7 +20,7 @@ Patch editor and reverse engineering project for the Yamaha MODX M / Montage M b
 | Drum key (× 73) | 28 | key k = MIDI note 23 + k |
 | Engine pool | structure | block sizes, magic values, link markers, blob end |
 
-See full tables in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md). Multi/GM 16-part files use the same multi-part architecture (Performance Common + 16 × Part Common stride 5765 + engine pool with 15 AWM2 + 1 Drum on Part 10).
+Measured with Yamaha's Expanded Softsynth Plugin (ESP) in DawDreamer; full tables in [`ESP_ENGINE_REFERENCE.md`](ESP_ENGINE_REFERENCE.md). Multi/GM 16-part files use the same multi-part architecture (Performance Common + 16 × Part Common stride 5765 + engine pool with 15 AWM2 + 1 Drum on Part 10).
 
 ---
 
@@ -657,7 +657,7 @@ Verified from `Test-AWM2-Control-ControlAssign-Source_ModWheel_…`, `Test-AWM2_
 | +1 | enabled | bool | 0 |
 | +3 | source | enum | 8 (CA_PERF, AsgnKnob1) / 1 (CA_PART, ModWheel) |
 | +5 / +6 | destination lo / hi | idx = lo + hi × 256 | 1 / 0 |
-| +9 | curve type | enum (0 Default, 1 Sigmoid, 2 Threshold, 18 Harmonic, 19 Steps) | 0 |
+| +9 | curve type | enum (0 Standard, 1 Sigmoid, 2 Threshold, 3 Bell, 4 Dogleg … 18 Harmonic, 19 Steps; full list in ESP_ENGINE_REFERENCE 5.2) | 0 |
 | +11 | param1 | u8 | 5 |
 | +13 | param2 | u8 | 0 |
 | +15 | polarity | enum | 0 (Uni = 0, Bi = 1) |
@@ -747,13 +747,15 @@ Multi/GM is supported by the existing multi-part code via `SUBBLOB_POINTER_REL =
 ## NOISE bytes (filtered out during diff analysis)
 
 Always:
-`{22-24, 60-63, 66, 184-198, 232, 234, 396-399, 488, 670, 6705-6725, 7167-7168, 7419}`
+`{22-24, 60-63, 66, 232, 234, 488, 6705-6725}`
 
 Plus CRC/save-counter bytes:
 `{710-711, 7411-7412}`
 
 EC-sensitive hash bytes (when Element Count changes):
-`{102, 103, 110, 111, 375, 673, 674, 685, 686}`
+`{103, 110, 111, 375, 673}`
+
+Not noise (ESP-verified parameters): 102 Unit Multiply, 184–199 Super Knob value per scene, 396–399 Reverb parameters 9–10, 670/671 Super Knob value, 674–721 Assign Knob Left/Mid/Right, 7167/7168 Part 1 Arp 3 Type, 7419 Part 1 Scene 1 Kbd Ctrl.
 
 For Drum-specific testing, also filter:
 `{filoffset 680-720, filoffset 7380-7400}` (DPFM sub-blob header noise)

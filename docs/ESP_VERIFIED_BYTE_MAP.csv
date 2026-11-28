@@ -7,6 +7,7 @@ Performance Common;;Master EQ Switch;36;36;1;enum;OFF=0, ON=1;OFF;ON;parameter m
 Performance Common;;Master Effect Switch;37;37;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Performance Common;;Arpeggio Master Switch;38;38;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Performance Common;;Motion Seq Master Switch;39;39;1;enum;OFF=0, ON=1;OFF;ON;parameter map
+Performance Common;1–8;Assign Knob k Super Knob Link;40;40;1;enum;Off=0, On=1, knob k at abs 40 + (k−1);Off;On;UI save
 Performance Common;;A/D Part Insertion FX A Switch;48;48;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Performance Common;;A/D Part Insertion FX B Switch;49;49;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Performance Common;;A/D Part Motion Seq Part Switch;50;50;1;enum;OFF=0, ON=1;OFF;ON;parameter map
@@ -31,6 +32,7 @@ Performance Common;;USB Main Monitor Volume;96;96;1;linear (2 points);raw 0 … 
 Performance Common;;USB Assign Monitor Volume;98;98;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
 Performance Common;;Swing Offset;100;100;1;linear (2 points);raw 8 … 248 (raw = v + 128);-120;+120;parameter map
 Performance Common;;Unit Multiply;102;102;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9;50%;400%;parameter map
+Performance Common;;Current Scene;104;104;1;linear;raw = scene − 1;Scene 1;Scene 8;UI save
 Performance Common;;Reverb Return;112;112;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
 Performance Common;;Reverb Pan;114;114;1;linear (2 points);raw 127 … 127 (raw = v + 64);L63;R63;parameter map
 Performance Common;;Variation Return;118;118;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
@@ -39,6 +41,7 @@ Performance Common;;Send Variation To Reverb;122;122;1;linear (2 points);raw 0 �
 Performance Common;;Master Effect Envelope Follower Gain;130;130;1;linear (2 points);raw 16 … 112 (raw = 2·v + 64);-24.0dB;24.0dB;parameter map
 Performance Common;;Master Effect Envelope Follower Attack;132;132;1;linear (2 points);raw 0 … 19;1ms;40ms;parameter map
 Performance Common;;Master Effect Envelope Follower Release;134;134;1;linear (2 points);raw 0 … 15;10ms;680ms;parameter map
+Performance Common;1–8;Scene s Super Knob Value;184;184;2;u16 little-endian;raw = v, scene s at abs 184 + 2·(s−1);0;1023;UI save
 Performance Common;;Arpeggio Select;358;358;1;enum;1=0, 2=1, 3=2, 4=3, 5=4, 6=5, 7=6, 8=7;1;8;parameter map
 Performance Common;;Arp Synchro Quantize Value;360;360;1;enum;Off=0, 60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;Off;480;parameter map
 Performance Common;;Quantize Strength Offset;362;362;1;linear (2 points);raw 28 … 228 (raw = v + 128);-100;+100;parameter map
@@ -46,6 +49,10 @@ Performance Common;;Arp Gate Time Rate Offset;364;364;1;linear (2 points);raw 28
 Performance Common;;Arp Velocity Rate Offset;366;366;1;linear (2 points);raw 28 … 228 (raw = v + 128);-100;+100;parameter map
 Performance Common;;Arp Octave Range Offset;368;368;1;linear (2 points);raw 58 … 70 (raw = v + 64);-6;+6;parameter map
 Performance Common;;Arp Octave Shift Offset;370;370;1;linear (2 points);raw 44 … 84 (raw = v + 64);-20;+20;parameter map
+Performance Common;;Reverb Type;376;376;2;7-bit pair;type index = byte[377]·128 + byte[376], byte[377] = category, REV-X Hall=128, SPX Hall=130;;;UI save
+Performance Common;;Reverb Parameter k;380;380;2;u16 little-endian;block +4 + 2·(k−1), k = 1 … 16 measured, order per effect type (reference section 4.1);;;UI save
+Performance Common;;Variation Type;432;432;2;7-bit pair;type index = byte[433]·128 + byte[432], byte[433] = category, Delay LCR=336, G Chorus=384, 2 Modulator=400;;;UI save
+Performance Common;;Variation Parameter k;436;436;2;u16 little-endian;block +4 + 2·(k−1), k = 1 … 16 measured, full 8-bit bytes (Delay LCR Delay Time L 237.9ms = 2379);;;UI save
 Performance Common;;Master EQ Low Gain;560;560;1;linear (2 points);raw 52 … 76 (raw = v + 64);-12dB;+12dB;parameter map
 Performance Common;;Master EQ Low Frequency;562;562;1;linear (2 points);raw 4 … 40;32Hz;2.0kHz;parameter map
 Performance Common;;Master EQ Low Q;564;564;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
@@ -63,11 +70,17 @@ Performance Common;;Master EQ High Gain;586;586;1;linear (2 points);raw 52 … 7
 Performance Common;;Master EQ High Frequency;588;588;1;linear (2 points);raw 28 … 57;500Hz;16kHz;parameter map
 Performance Common;;Master EQ High Q;590;590;1;linear (2 points);raw 1 … 120 (raw = 10·v);0.1;12.0;parameter map
 Performance Common;;Master EQ High Shape;592;592;1;enum;Shelf=0, Peak=1;Shelf;Peak;parameter map
+Performance Common;;Master Effect Type;598;598;2;7-bit pair;type index = byte[599]·128 + byte[598], byte[599] = category, Multi Band Comp=1056;;;UI save
+Performance Common;;Master Effect Parameter k;602;602;2;u16 little-endian;block +4 + 2·(k−1), order per effect type (reference section 4.1), Multi Band Comp P8 Mid Gain = abs 616;;;UI save
 Performance Common;;Motion Seq Select;654;654;1;enum;1=0, 2=1, 3=2, 4=3, 5=4, 6=5, 7=6, 8=7;1;8;parameter map
 Performance Common;;MSEQ Amplitude Perf Offset;656;656;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
 Performance Common;;MS Pulse Shape Perf Offset;658;658;1;linear (2 points);raw 14 … 114 (raw = 0.5·v + 64);-100;+100;parameter map
 Performance Common;;MSEQ Smooth Perf Offset;660;660;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
 Performance Common;;MSEQ Random Perf Offset;662;662;1;linear (2 points);raw 1 … 255 (raw = v + 128);-127;+127;parameter map
+Performance Common;;Super Knob Value;670;670;2;u16 little-endian;raw = v;0;1023;UI save
+Performance Common;1–8;Assign Knob k Left;674;674;2;u16 little-endian;raw = v, knob k at abs 674 + 6·(k−1);0;1023;UI save
+Performance Common;1–8;Assign Knob k Mid;676;676;2;u16 little-endian;raw = v, knob k at abs 676 + 6·(k−1);0;1023;offset known
+Performance Common;1–8;Assign Knob k Right;678;678;2;u16 little-endian;raw = v, knob k at abs 678 + 6·(k−1);0;1023;UI save
 Performance Common;;Super Knob MSEQ Random;724;724;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
 Performance Common;;S Super Knob MSEQ Sync;828;828;1;enum;Off=0, Tempo=1, Beat=2;Off;Beat;parameter map
 Performance Common;;S Super Knob MSEQ Speed;830;830;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
@@ -111,6 +124,10 @@ Performance Common;;S S8 Super Knob MSEQ Amplitude;1598;1598;1;linear (2 points)
 Performance Common;;S S8 Super Knob MSEQ Smooth;1600;1600;1;linear (2 points);raw 0 … 127 (raw = v);0;127;parameter map
 Performance Common;;S S8 Super Knob MSEQ Length;1602;1602;1;linear (2 points);raw 0 … 15 (raw = v − 1);1;16;parameter map
 Performance Common;;S S8 Motion Seq Grid;1606;1606;1;enum;60=1, 80=2, 120=3, 160=4, 240=5, 320=6, 480=7;60;480;parameter map
+Performance Common;1–8;Scene s Memory Switch Motion Seq;1711;1711;1;enum;Off=0, On=1, scene s at abs 1710 + 71·(s−1) + 1;Off;On;UI save
+Performance Common;1–8;Scene s Memory Switch Arp/MS FX;1715;1715;1;enum;Off=0, On=1, scene s at abs 1710 + 71·(s−1) + 5;Off;On;UI save
+Performance Common;1–8;Scene s Memory Switch Kbd Ctrl;1725;1725;1;enum;Off=0, On=1, scene s at abs 1710 + 71·(s−1) + 15;Off;On;UI save
+Performance Common;1–32;Control Assign s (slot);2451;2451;22;slot layout;slot s at abs 2451 + 22·(s−1), same fields as Part Control Assign (reference section 5.2);;;offset known
 Part Common;;Part Mode;30;6731;1;enum;Internal=0, External=1;Internal;External;parameter map
 Part Common;;Keyboard Control Switch;31;6732;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Part Common;;Mute Switch;32;6733;1;enum;OFF=0, ON=1;OFF;ON;parameter map
@@ -121,6 +138,8 @@ Part Common;;Motion Seq Part Switch;36;6737;1;enum;OFF=0, ON=1;OFF;ON;parameter 
 Part Common;;Key Assign Mode;37;6738;1;enum;Single=0, Multi=1;Single;Multi;parameter map
 Part Common;;LFO Tempo Sync;69;6770;1;enum;OFF=0, ON=1;OFF;ON;parameter map
 Part Common;;LFO Loop Switch;70;6771;1;enum;Loop on=0, Loop off=1;Loop on;Loop off;parameter map
+Part Common;;Arp Play Only;101;6802;1;enum;Off=0, On=1;Off;On;UI save
+Part Common;;Arp Loop;103;6804;1;enum;Off=0, On=1;Off;On;UI save
 Part Common;;Volume;130;6831;1;linear;raw = v;0;127;parameter map
 Part Common;;Pan;132;6833;1;linear;raw = v + 64;L63;R63;parameter map
 Part Common;;Reverb Send;134;6835;1;linear;raw = v;0;127;parameter map
@@ -148,11 +167,12 @@ Part Common;;Assignable Knob 5 Value;178;6879;2;linear;raw = v;0;1023;parameter 
 Part Common;;Assignable Knob 6 Value;180;6881;2;linear;raw = v;0;1023;parameter map
 Part Common;;Assignable Knob 7 Value;182;6883;2;linear;raw = v;0;1023;parameter map
 Part Common;;Assignable Knob 8 Value;184;6885;2;linear;raw = v;0;1023;parameter map
+Part Common;;Arp Swing;186;6887;1;linear;raw = v + 128;;;UI save
 Part Common;;Motion Seq Amplitude;188;6889;1;linear;raw = v + 128;-127;+127;parameter map
 Part Common;;Motion Seq Pulse Shape;190;6891;1;linear;raw = 0.5·v + 64;-100;+100;parameter map
 Part Common;;Motion Seq Smooth;192;6893;1;linear;raw = v + 128;-127;+127;parameter map
 Part Common;;Motion Seq Random;194;6895;1;linear;raw = v;0;127;parameter map
-Part Common;;Element Count;200;6901;1;linear;raw = v (AWM2 Element Count = block magic; other engines 8);1;128;ESP state
+Part Common;;Element Count;200;6901;1;linear;raw = v (AWM2 Element Count = block magic, other engines 8);1;128;ESP state
 Part Common;;Detune;216;6917;1;linear;raw = 10·v + 128;-12.8Hz;+12.7Hz;parameter map
 Part Common;;Note Shift;218;6919;1;linear;raw = v + 64;-48;+48;parameter map
 Part Common;;Legato Slope;230;6931;1;enum;0=0, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=7;0;7;parameter map
@@ -176,6 +196,26 @@ Part Common;;2-band EQ 2 Q;266;6967;1;linear;raw = 10·v;0.1;12.0;parameter map
 Part Common;;2-band EQ Output Level;268;6969;1;linear;raw = 2·v + 64;-12.0dB;+12.0dB;parameter map
 Part Common;;Insertion-A Side Chain Part;270;6971;1;enum;Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127;Part 1;Off;parameter map
 Part Common;;Insertion-B Side Chain Part;272;6973;1;enum;Part 1=0, Part 2=1, Part 3=2, Part 4=3, Part 5=4, Part 6=5, Part 7=6, Part 8=7, Part 9=8, Part 10=9, Part 11=10, Part 12=11, Part 13=12, Part 14=13, Part 15=14, Part 16=15, A/D=16, Master=17, Off=127;Part 1;Off;parameter map
+Part Common;;Insertion A Type;282;6983;2;7-bit pair;type index = byte[rel 283]·128 + byte[rel 282], Thru=0, G Chorus=384;;;UI save
+Part Common;;Insertion A Parameter k;286;6987;2;u16 little-endian;block +4 + 2·(k−1), k = 1 … 15 measured, order per effect type (reference section 4.1);;;UI save
+Part Common;;Insertion B Type;338;7039;2;7-bit pair;type index = byte[rel 339]·128 + byte[rel 338], Delay LCR=336;;;UI save
+Part Common;;Insertion B Parameter k;342;7043;2;u16 little-endian;block +4 + 2·(k−1), k = 1 … 16 measured, order per effect type (reference section 4.1);;;UI save
+Part Common;;Arp Hold;394;7095;1;enum;Sync-Off=0, Off=1, On=2;Sync-Off;On;UI save
+Part Common;;Arp Unit Multiply;396;7097;1;enum (sampled);100%=3, 300%=8 (same list as Lane Unit Multiply);;;UI save
+Part Common;;Arp Key Mode;406;7107;1;enum (sampled);Sort=0, Thru+Drct=4 (list order Sort, Thru, Direct, Sort+Drct, Thru+Drct);Sort;Thru+Drct;UI save
+Part Common;;Arp Velocity Mode;408;7109;1;enum;Original=0, Thru=1;Original;Thru;UI save
+Part Common;;Arp Quantize Value;412;7113;1;enum (sampled);120=3, 480=7 (list 60, 80, 120, 160, 240, 320, 480);;;UI save
+Part Common;;Arp Quantize Strength;414;7115;1;linear;raw = v;;;UI save
+Part Common;;Arp Velocity Rate;416;7117;1;linear;raw = v (%);;;UI save
+Part Common;;Arp Gate Time Rate;418;7119;1;linear;raw = v (%);;;UI save
+Part Common;;Arp Accent Velocity Threshold;420;7121;1;enum (sampled);Off=0, 1=1;Off;;UI save
+Part Common;;Arp Octave Range;422;7123;1;linear;raw = v + 64;;;UI save
+Part Common;;Arp Octave Shift;424;7125;1;linear;raw = v + 64;;;UI save
+Part Common;;Arp Trigger Mode;426;7127;1;enum;Gate=0, Toggle=1;Gate;Toggle;UI save
+Part Common;;Arp Random SFX Velocity Offset;428;7129;1;linear;raw = v + 64;;;UI save
+Part Common;1–8;Arp n Velocity Rate Offset;430;7131;1;linear;raw = v + 128, Arp n at rel 430 + 4·(n−1);;;UI save
+Part Common;1–8;Arp n Gate Time Rate Offset;432;7133;1;linear;raw = v + 128, Arp n at rel 432 + 4·(n−1);;;UI save
+Part Common;1–8;Arp n Type;462;7163;2;u16 little-endian;Arp n at rel 462 + 2·(n−1), arp index, off = 0, MA_70s Rock _N = 1, MC_6/8 Ballad _C = 932, MA_OverdriveGt4 _N = 1034, FC_AlternaRock1 _N = 2802, EA_8Beat Ballad2 _C = 4922, MA_90s Arp 1 = 5662, 1/16 Up/Down B Oct1 = 6479, MA_Rock Loop 10-2 = 6817;;;UI save
 Part Common;;LFO Phase;498;7199;1;enum;0°=0, 90°=1, 120°=2, 180°=3, 240°=4, 270°=5;0°;270°;parameter map
 Part Common;;LFO Wave;500;7201;1;enum;Triangle=0, Triangle+=1, Saw Up=2, Saw Down=3, Squ1/4=4, Squ1/3=5, Square=6, Squ2/3=7, Squ3/4=8, Trapezoid=9, S/H1=10, S/H2=11, User=12;Triangle;User;parameter map
 Part Common;;LFO Speed;502;7203;1;linear;raw = v;0;63;parameter map
@@ -186,7 +226,28 @@ Part Common;;LFO Hold Time;510;7211;1;enum (sampled);0=0, 8=8, 16=16, 24=24, 32=
 Part Common;;LFO Fade Out Time;512;7213;1;linear;raw = v;0;127;parameter map
 Part Common;;LFO Key On Reset;514;7215;1;enum;Off=0, Each-On=1, 1st-On=2;Off;1st-On;parameter map
 Part Common;;LFO Random Speed Depth;564;7265;1;linear;raw = v;0;127;parameter map
+Part Common;1–8;Scene s Kbd Ctrl;718;7419;1;enum;Off=0, On=1, scene s at rel 718 + 84·(s−1);Off;On;UI save
+Part Common;1–8;Scene s Arp Swing;720;7421;1;linear;raw = v + 128, scene s at rel 720 + 84·(s−1);;;UI save
+Part Common;1–8;Scene s Arp Unit Multiply;722;7423;1;enum (sampled);as rel 396, scene s at rel 722 + 84·(s−1);;;UI save
+Part Common;1–8;Scene s Arp Gate Time Rate;724;7425;1;linear;raw = v (%), scene s at rel 724 + 84·(s−1);;;UI save
+Part Common;1–8;Scene s Arp Velocity Rate;726;7427;1;linear;raw = v (%), scene s at rel 726 + 84·(s−1);;;UI save
+Part Common;1–32;Control Assign s Enabled;1520;8221;1;enum;empty=0, assigned=1, slot s at rel 1519 + 22·(s−1), slot header +0 = 18;;;UI save
+Part Common;1–32;Control Assign s Source;1522;8223;1;enum (sampled);AsgnKnob 1=8;;;UI save
+Part Common;1–32;Control Assign s Destination 1;1524;8225;2;u16 little-endian;InsA LFO Speed=1;;;UI save
+Part Common;1–32;Control Assign s Curve Type;1528;8229;1;enum;Standard=0, Sigmoid=1, Threshold=2, Bell=3, Dogleg=4, FM=5, AM=6, M=7, Discrete Saw=8, Smooth Saw=9, Triangle=10, Square=11, Trapezoid=12, Tilt Sine=13, Bounce=14, Resonance=15, Sequence=16, Hold=17, Harmonic=18, Steps=19;Standard;Steps;UI save
+Part Common;1–32;Control Assign s Curve Param 1;1530;8231;1;linear;raw = v;;;UI save
+Part Common;1–32;Control Assign s Curve Param 2;1532;8233;1;linear;raw = v;;;UI save
+Part Common;1–32;Control Assign s Polarity;1534;8235;1;enum;Uni=0, Bi=1;Uni;Bi;UI save
+Part Common;1–32;Control Assign s Depth;1536;8237;2;u16 little-endian;raw = v + 128;;;offset known
+Part Common;;L1 Lane Switch;2228;8929;1;enum;Off=0, On=1;Off;On;UI save
 Part Common;;L1 Lane Speed;2238;8939;1;linear;raw = v;0;127;parameter map
+Part Common;;L1 S1 MSEQ Polarity;2270;8971;1;enum;Unipolar=0, Bipolar=1;Unipolar;Bipolar;UI save
+Part Common;1–16;L1 S1 Step k Value;2278;8979;2;linear;raw = v, step k at rel 2278 + 2·(k−1);;;UI save
+Part Common;1–16;L1 S1 Step k Flags;2310;9011;2;bit field;bit 0 = Pulse (A=0, B=1), bit 1 = icon-row toggle (meaning not confirmed), step k at rel 2310 + 2·(k−1);;;UI save
+Part Common;;L1 S1 Pulse A Param 1;2346;9047;1;linear;raw = v;;;UI save
+Part Common;;L1 S1 Pulse A Control;2350;9051;1;enum;Off=0, On=1 (pulse block stride 12);Off;On;offset known
+Part Common;;L1 S1 Pulse B Param 1;2358;9059;1;linear;raw = v (pulse block stride 12);;;offset known
+Part Common;;L1 S1 Pulse B Control;2362;9063;1;enum;Off=0, On=1;Off;On;UI save
 Part Common;;L1 Lane Unit Multiply;2240;8941;1;enum;50%=0, 66%=1, 75%=2, 100%=3, 133%=4, 150%=5, 200%=6, 266%=7, 300%=8, 400%=9, 600%=10, 800%=11, 1200%=12, 1600%=13, 2400%=14, 3200%=15, 6400%=16, Common=17, Arp=18;50%;Arp;parameter map
 Part Common;;L1 Lane Key On Delay Time;2248;8949;1;linear;raw = v;0;127;parameter map
 Part Common;;L1 Lane Key On Delay Step;2250;8951;1;linear;raw = v;0;32;parameter map
